@@ -1,4 +1,4 @@
-name: iOS Build
+name: iOS IPA Build
 
 on:
   workflow_dispatch:
@@ -21,19 +21,27 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build for iOS Simulator
+      - name: Build for iPhone and iPad
         run: |
           xcodebuild \
             -project MangaDownloader.xcodeproj \
             -scheme MangaDownloader \
-            -sdk iphonesimulator \
-            -configuration Debug \
+            -sdk iphoneos \
+            -configuration Release \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Upload simulator app
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R "build/DerivedData/Build/Products/Release-iphoneos/Manga Downloader.app" build/ipa/Payload/
+          cd build/ipa
+          /usr/bin/zip -qry ../MangaDownloader.ipa Payload
+
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: MangaDownloader-Simulator
-          path: build/DerivedData/Build/Products/Debug-iphonesimulator/Manga Downloader.app
+          name: MangaDownloader-IPA
+          path: build/MangaDownloader.ipa
+          if-no-files-found: error
