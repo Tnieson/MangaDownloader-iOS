@@ -1,0 +1,365 @@
+import SwiftUI
+
+struct MangaNativeDiscoveryView: View {
+    var onRead: (MangaReaderChapter) -> Void
+    var onManageSources: () -> Void
+    var onImport: () -> Void
+
+    @State private var sources: [NyoraAvailableSource] = []
+    @State private var selectedSourceID = ""
+    @State private var query = "One Piece"
+    @State private var results: [MangaCatalogEntry] = []
+    @State private var selectedManga: MangaCatalogEntry?
+    @State private var chapters: [MangaChapterEntry] = []
+    @State private var isLoadingSources = true
+    @State private var isSearching = false
+    @State private var isLoadingDetails = false
+    @State private var readingChapterID: String?
+    @State private var errorMessage: String?
+
+    private var selectedSource: NyoraAvailableSource? {
+        sources.first { $0.id == selectedSourceID }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                header
+                if let selectedManga {
+                    mangaDetails(selectedManga)
+                } else {
+                    searchPanel
+                    resultsPanel
+                }
+                Text("Third-party source availability can change. Only sources returned as available by the service are shown; adult and access-blocked sources are excluded.")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 18)
+            .padding(.bottom, 28)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(Color(uiColor: .systemBackground))
+        .task { await loadSources() }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Discover")
+                    .font(.system(.largeTitle, design: .default).weight(.black))
+                Text("Search sources and read in the built-in reader")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Menu {
+                Button(action: onImport) {
+                    Label("Import manga", systemImage: "square.and.arrow.down")
+                }
+                Button(action: onManageSources) {
+                    Label("Manage websites", systemImage: "slider.horizontal.3")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.title2)
+                    .foregroundStyle(.primary)
+                    .frame(width: 42, height: 42)
+            }
+            .accessibilityLabel("Discover actions")
+        }
+    }
+
+    private var searchPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Reader sources", systemImage: "books.vertical")
+                    .font(.headline)
+                Spacer()
+                if isLoadingSources {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            if sources.isEmpty {
+                Text(isLoadingSources ? "Loading available sources…" : "No compatible sources are currently available.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                Menu {
+                    ForEach(sources) { source in
+                        Button {
+                            selectedSourceID = source.id
+                            results = []
+                            errorMessage = nil
+                            Task { await search() }
+                        } label: {
+                            if source.id == selectedSourceID {
+                                Label(source.name + languageSuffix(source), systemImage: "checkmark")
+                            } else {
+                                Text(source.name + languageSuffix(source))
+                            }
+                        }
+                    }
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(selectedSource?.name ?? "Choose a source")
+                                .font(.body.weight(.semibold))
+                            Text(selectedSource?.language.uppercased() ?? "Source catalogue")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(13)
+                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                }
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                    TextField("Search manga (e.g. One Piece)", text: $query)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .onSubmit { Task { await search() } }
+                    Button {
+                        Task { await search() }
+                    } label: {
+                        if isSearching {
+                            ProgressView().tint(.white).frame(width: 34, height: 34)
+                        } else {
+                            Image(systemName: "arrow.right")
+                                .font(.headline)
+                                .frame(width: 34, height: 34)
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .background(Color.accentColor, in: Circle())
+                    .disabled(isSearching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
+            }
+        }
+        .padding(15)
+        .background(Color(uiColor: .secondarySystemBackground).opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    @ViewBuilder
+    private var resultsPanel: some View {
+        if let errorMessage {
+            ContentUnavailableView("Unable to search", systemImage: "wifi.exclamationmark", description: Text(errorMessage))
+        } else if isSearching && results.isEmpty {
+            ProgressView("Searching…").frame(maxWidth: .infinity).padding(.vertical, 30)
+        } else if !results.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Search results")
+                    .font(.title3.bold())
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 132, maximum: 220), spacing: 14)], alignment: .leading, spacing: 16) {
+                    ForEach(results) { manga in
+                        Button {
+                            Task { await openManga(manga) }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 7) {
+                                AsyncImage(url: manga.coverURL) { image in
+                                    image.resizable().scaledToFill()
+                                } placeholder: {
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .fill(Color(uiColor: .tertiarySystemFill))
+                                        .overlay(Image(systemName: "book.closed").foregroundStyle(.secondary))
+                                }
+                                .frame(maxWidth: .infinity)
+                                .aspectRatio(0.68, contentMode: .fit)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                Text(manga.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(2)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        } else if !isLoadingSources && !isSearching {
+            ContentUnavailableView("Search for manga", systemImage: "books.vertical", description: Text("Choose a reader source and search for a title."))
+                .frame(maxWidth: .infinity, minHeight: 130)
+        }
+    }
+
+    private func mangaDetails(_ manga: MangaCatalogEntry) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Button {
+                selectedManga = nil
+                chapters = []
+                errorMessage = nil
+            } label: {
+                Label("Back to results", systemImage: "chevron.left")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+
+            HStack(alignment: .top, spacing: 14) {
+                AsyncImage(url: manga.coverURL) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    RoundedRectangle(cornerRadius: 9).fill(Color(uiColor: .tertiarySystemFill))
+                }
+                .frame(width: 112, height: 158)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(manga.title).font(.title2.bold())
+                    Text(selectedSource?.name ?? "Online source")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    if !manga.description.isEmpty {
+                        Text(manga.description)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(5)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack {
+                Text("Chapters").font(.title3.bold())
+                Spacer()
+                Text("\(chapters.count)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+
+            if isLoadingDetails {
+                ProgressView("Loading chapters…").frame(maxWidth: .infinity).padding()
+            } else if chapters.isEmpty {
+                ContentUnavailableView("No chapters available", systemImage: "text.book.closed")
+            } else {
+                LazyVStack(spacing: 8) {
+                    ForEach(chapters) { chapter in
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(chapter.title).font(.body.weight(.medium))
+                                if let number = chapter.chapterNumber {
+                                    Text("Chapter \(number)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer(minLength: 4)
+                            Button {
+                                Task { await read(chapter, manga: manga) }
+                            } label: {
+                                if readingChapterID == chapter.id {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Label("Read", systemImage: "book.pages")
+                                        .font(.caption.weight(.semibold))
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.accentColor)
+                            .disabled(readingChapterID != nil)
+                        }
+                        .padding(12)
+                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+            }
+        }
+    }
+
+    private func languageSuffix(_ source: NyoraAvailableSource) -> String {
+        source.language.isEmpty ? "" : " · " + source.language.uppercased()
+    }
+
+    private func loadSources() async {
+        isLoadingSources = true
+        errorMessage = nil
+        do {
+            sources = try await NyoraHelperService.shared.sourceCatalog()
+            if selectedSourceID.isEmpty {
+                selectedSourceID = sources.first(where: { $0.id == "data:mangafire" })?.id ?? sources.first?.id ?? ""
+            }
+            isLoadingSources = false
+            if !selectedSourceID.isEmpty {
+                await search()
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+            isLoadingSources = false
+        }
+    }
+
+    private func search() async {
+        guard !selectedSourceID.isEmpty else { return }
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return }
+        isSearching = true
+        errorMessage = nil
+        results = []
+        selectedManga = nil
+        do {
+            let adapter = NyoraSourceAdapter(
+                sourceID: selectedSourceID,
+                displayName: selectedSource?.name ?? "Manga source"
+            )
+            results = try await adapter.searchManga(query: term)
+            if results.isEmpty {
+                errorMessage = "No matches were returned by this source."
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isSearching = false
+    }
+
+    private func openManga(_ manga: MangaCatalogEntry) async {
+        selectedManga = manga
+        chapters = []
+        isLoadingDetails = true
+        errorMessage = nil
+        do {
+            let adapter = NyoraSourceAdapter(
+                sourceID: manga.sourceID,
+                displayName: selectedSource?.name ?? "Manga source"
+            )
+            chapters = try await adapter.chapters(for: manga)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isLoadingDetails = false
+    }
+
+    private func read(_ chapter: MangaChapterEntry, manga: MangaCatalogEntry) async {
+        readingChapterID = chapter.id
+        errorMessage = nil
+        do {
+            let adapter = NyoraSourceAdapter(
+                sourceID: chapter.sourceID,
+                displayName: selectedSource?.name ?? "Manga source"
+            )
+            let pages = try await adapter.pageURLs(for: chapter)
+            guard !pages.isEmpty else {
+                throw NyoraHelperError.server("This chapter has no readable pages.")
+            }
+            onRead(MangaReaderChapter(
+                id: chapter.sourceID + ":" + chapter.id,
+                sourceID: chapter.sourceID,
+                seriesTitle: manga.title,
+                chapterTitle: chapter.title,
+                pageURLs: pages
+            ))
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        readingChapterID = nil
+    }
+}
