@@ -1245,7 +1245,7 @@ private struct MangaReaderView: View {
                 Color.black.ignoresSafeArea()
                 if !spreads.isEmpty {
                     BookPageCurlView(spreads: spreads, wide: wide, currentPage: $currentPage)
-                        .id(wide)
+                        .id("\(wide)-\(readingDirection)-\(separateFirstPage)")
                         .ignoresSafeArea()
                 } else {
                     ContentUnavailableView("No readable pages", systemImage: "book.closed", description: Text("This chapter does not contain any pages."))
