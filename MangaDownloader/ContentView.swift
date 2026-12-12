@@ -339,7 +339,7 @@ struct ContentView: View {
                                 }
                                 Spacer()
                                 if chapter.externalURL != nil {
-                                    Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
+                                    Image(systemName: "link").font(.caption).foregroundStyle(.secondary)
                                 }
                             }
                             .padding(.vertical, 12)
@@ -347,7 +347,7 @@ struct ContentView: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(isDownloading || !chapter.isDownloadable)
-                        if chapter.id != chapters.last?.id { Divider() }
+                        if chapter.id != visibleChapters.last?.id { Divider() }
                     }
                 }
             }
