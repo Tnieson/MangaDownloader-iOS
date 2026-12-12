@@ -19,7 +19,7 @@ A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloade
 
 The app is intended for free-to-read content and does not provide paid access, bypass subscriptions or paywalls, or remove DRM. Users should follow each site's terms and the rights holder's permissions.
 
-Downloads currently save original page images individually. Archive export (CBZ/CBR/EPUB/PDF), background download scheduling, persistent reading-position sync, and additional native site adapters remain future work. The page-curl reader handles downloaded chapters and imported ZIP/CBZ, PDF, and image files. EPUB/CBR/RAR import is not yet implemented.
+Downloads currently save original page images individually. Archive export (CBZ/CBR/EPUB/PDF), background download scheduling, persistent reading-position sync, and additional native site adapters remain future work. The page-curl reader handles downloaded chapters and imported ZIP/CBZ/CBR/RAR archives, image-based EPUBs, PDFs, and image files. Text-only/reflowable EPUB novels are not yet supported by the image-page reader.
 
 ## Upstream project
 
@@ -28,3 +28,8 @@ The interface workflow and feature direction are based on the open-source [elbol
 ## Build
 
 The GitHub Actions workflow is intentionally manual-only so ordinary commits do not consume build minutes. When the source is ready, open **Actions → iOS IPA Build → Run workflow** on `main`. The workflow builds an unsigned device IPA; sign it with your preferred signing service (such as Signulous) before installing it on an iPhone or iPad.
+
+
+## Archive library notices
+
+RAR extraction uses [Unrar.swift](https://github.com/mtgto/Unrar.swift), which wraps the UnRAR source from RARLAB. The UnRAR source may be used to handle RAR archives but must not be used to create a RAR-compatible archiver. The upstream source and its license notices are included by the Swift package dependency.
