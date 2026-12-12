@@ -6,11 +6,11 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Reflective adapter for the real Mihon entry-point contracts.
+ * Reflective adapter for the Mihon entry-point contracts.
  *
- * Keeping this class free of compile-time Mihon dependencies lets the fixture
- * host run on a plain JDK. At runtime, the host must provide the matching API
- * classes in its parent classloader before loading an extension.
+ * The API interfaces must be supplied by the host runtime's parent classloader.
+ * An extension must never be allowed to provide its own copy of Source/SourceFactory:
+ * doing so would make an incompatible or spoofed API appear compatible.
  */
 public final class MihonSourceAdapter {
     private static final String SOURCE_API = "eu.kanade.tachiyomi.source.Source";
@@ -32,24 +32,31 @@ public final class MihonSourceAdapter {
 
     private MihonSourceAdapter() {}
 
-    public static List<SourceInfo> instantiate(Class<?> entryClass, ClassLoader loader) throws Exception {
+    public static List<SourceInfo> instantiate(Class<?> entryClass, ClassLoader extensionLoader) throws Exception {
         Object entry = entryClass.getDeclaredConstructor().newInstance();
-        Class<?> sourceApi = optionalClass(SOURCE_API, loader);
-        Class<?> factoryApi = optionalClass(FACTORY_API, loader);
+        ClassLoader hostLoader = MihonSourceAdapter.class.getClassLoader();
+        Class<?> sourceApi = optionalHostApi(SOURCE_API, hostLoader);
+        Class<?> factoryApi = optionalHostApi(FACTORY_API, hostLoader);
 
-        if (sourceApi != null && sourceApi.isInstance(entry)) {
+        if (sourceApi == null || factoryApi == null) {
+            throw new IllegalStateException(
+                "The host runtime is missing the Mihon Source API. Extension-bundled API copies are not accepted."
+            );
+        }
+
+        if (sourceApi.isInstance(entry)) {
             return Collections.singletonList(describe(entry));
         }
 
-        if (factoryApi != null && factoryApi.isInstance(entry)) {
+        if (factoryApi.isInstance(entry)) {
             Object result = factoryApi.getMethod("createSources").invoke(entry);
             if (!(result instanceof List<?>)) {
                 throw new IllegalArgumentException("Mihon SourceFactory.createSources() did not return a List");
             }
             List<SourceInfo> sources = new ArrayList<SourceInfo>();
             for (Object source : (List<?>) result) {
-                if (sourceApi == null || !sourceApi.isInstance(source)) {
-                    throw new IllegalArgumentException("SourceFactory returned an object that does not implement Mihon Source");
+                if (!sourceApi.isInstance(source)) {
+                    throw new IllegalArgumentException("SourceFactory returned an object that does not implement the host Mihon Source API");
                 }
                 sources.add(describe(source));
             }
@@ -57,14 +64,13 @@ public final class MihonSourceAdapter {
         }
 
         throw new IllegalArgumentException(
-            "Entry point does not implement eu.kanade.tachiyomi.source.Source or SourceFactory. " +
-            "Ensure the matching Mihon source API is present in the host classpath."
+            "Entry point does not implement the host eu.kanade.tachiyomi.source.Source or SourceFactory API."
         );
     }
 
-    private static Class<?> optionalClass(String name, ClassLoader loader) {
+    private static Class<?> optionalHostApi(String name, ClassLoader hostLoader) {
         try {
-            return Class.forName(name, false, loader);
+            return Class.forName(name, false, hostLoader);
         } catch (ClassNotFoundException missing) {
             return null;
         }
