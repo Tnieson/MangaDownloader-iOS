@@ -105,6 +105,8 @@ struct MangaNativeDiscoveryView: View {
             KeiyoushiRepositoryView()
         }
         .task { await loadSources() }
+        .onChange(of: enabledSourcesStorage) { _, _ in Task { await loadRepositoryProviders() } }
+        .onChange(of: repositoryURL) { _, _ in Task { await loadRepositoryProviders() } }
     }
 
     private var header: some View {
@@ -463,11 +465,7 @@ struct MangaNativeDiscoveryView: View {
         errorMessage = nil
         do {
             sources = try await NyoraHelperService.shared.sourceCatalog()
-            if let repoURL = URL(string: repositoryURL), repoURL.scheme == "https", !enabledSourcesStorage.isEmpty {
-                repositoryProviders = (try? await KeiyoushiRepositoryService.fetchIndex(from: repoURL).extensions.flatMap(\.sources)) ?? []
-            } else {
-                repositoryProviders = []
-            }
+            await loadRepositoryProviders()
             if selectedSourceID.isEmpty
                 || (selectedSourceID != "all" && !sources.contains(where: { $0.id == selectedSourceID })) {
                 selectedSourceID = discoverySources.isEmpty ? (sources.first?.id ?? "") : "all"
@@ -479,6 +477,21 @@ struct MangaNativeDiscoveryView: View {
         } catch {
             errorMessage = error.localizedDescription
             isLoadingSources = false
+        }
+    }
+
+    private func loadRepositoryProviders() async {
+        guard let repoURL = URL(string: repositoryURL),
+              repoURL.scheme == "https",
+              !enabledSourcesStorage.isEmpty else {
+            repositoryProviders = []
+            return
+        }
+        do {
+            let index = try await KeiyoushiRepositoryService.fetchIndex(from: repoURL)
+            repositoryProviders = index.extensions.flatMap(\.sources)
+        } catch {
+            repositoryProviders = []
         }
     }
 
