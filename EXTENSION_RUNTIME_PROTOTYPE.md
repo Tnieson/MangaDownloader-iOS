@@ -44,6 +44,7 @@ See [EXTENSION_API_COMPATIBILITY.md](EXTENSION_API_COMPATIBILITY.md) for the det
 - [x] Add safe textual-manifest inspection, extension-lib metadata gating (1.3–1.6 fixture gate only), isolated JAR classloading, source enumeration, search dispatch, and unload.
 - [x] Correct the fixture manifest to use Keiyoushi's real metadata keys: `tachiyomix.name`, `tachiyomi.extension.class`, and `tachiyomix.extensionLib`; read version fields from manifest attributes.
 - [x] Add a fixture JAR built from source during CI; no binary fixture is committed.
+- [x] Corrected manifest fixture and host metadata handling passed the separate CI job: [run 5](https://github.com/Tnieson/MangaDownloader-iOS/actions/runs/48939469364).
 - [x] Add a separate GitHub Actions job so host tests do not invoke the IPA workflow.
 - [x] First GitHub Actions run passed: [run 1](https://github.com/Tnieson/MangaDownloader-iOS/actions/runs/48939165698).
 - [ ] Replace the temporary fixture-only interface with the pinned Mihon `Source` / `SourceFactory` API. The current fixture contract is **not** a real Tachiyomi extension API and does not prove real JAR compatibility.
