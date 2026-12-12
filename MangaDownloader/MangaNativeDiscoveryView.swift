@@ -176,7 +176,7 @@ struct MangaNativeDiscoveryView: View {
                     ProgressView().controlSize(.small)
                 }
             }
-            if sources.isEmpty {
+            if discoverySources.isEmpty {
                 Text(isLoadingSources ? "Loading available sources…" : "No compatible sources are currently available.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -189,7 +189,7 @@ struct MangaNativeDiscoveryView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(selectedSourceID == "all" ? "All preferred sources" : (selectedSource?.name ?? "Choose a source"))
                                 .font(.body.weight(.semibold))
-                            Text(selectedSourceID == "all" ? "\(preferredSources.count) sources searched" : (selectedSource?.language.uppercased() ?? "Source catalogue"))
+                            Text(selectedSourceID == "all" ? "\(discoverySources.count) sources available" : (selectedSource?.language.uppercased() ?? "Source catalogue"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -247,7 +247,7 @@ struct MangaNativeDiscoveryView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("All enabled native sources").font(.body.weight(.semibold))
-                                Text(preferredSources.map(\.name).joined(separator: ", "))
+                                Text(discoverySources.map(\.name).joined(separator: ", "))
                                     .font(.caption).foregroundStyle(.secondary)
                                     .lineLimit(2)
                             }
@@ -391,7 +391,7 @@ struct MangaNativeDiscoveryView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9))
                 VStack(alignment: .leading, spacing: 7) {
                     Text(manga.title).font(.title2.bold())
-                    Text(sources.first(where: { $0.id == manga.sourceID })?.name ?? "Online source")
+                    Text(discoverySources.first(where: { $0.id == manga.sourceID })?.name ?? "Online source")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     if !manga.description.isEmpty {
@@ -493,23 +493,28 @@ struct MangaNativeDiscoveryView: View {
     private func loadSources() async {
         isLoadingSources = true
         errorMessage = nil
+
+        // Load the repository independently of Nyora. A Nyora helper outage or
+        // HTTP 403 must not hide native providers that talk directly to their site.
         do {
             sources = try await NyoraHelperService.shared.sourceCatalog()
-            await loadRepositoryProviders()
-            if selectedSourceID.isEmpty
-                || (selectedSourceID != "all" && !discoverySources.contains(where: { $0.id == selectedSourceID })) {
-                selectedSourceID = discoverySources.isEmpty ? (sources.first?.id ?? "") : "all"
-            }
-            isLoadingSources = false
-            if !selectedSourceID.isEmpty {
-                await search()
-            }
         } catch {
+            sources = []
             errorMessage = error.localizedDescription
-            isLoadingSources = false
+        }
+        await loadRepositoryProviders()
+
+        if selectedSourceID.isEmpty
+            || (selectedSourceID != "all" && !discoverySources.contains(where: { $0.id == selectedSourceID })) {
+            selectedSourceID = discoverySources.isEmpty ? "" : "all"
+        }
+        isLoadingSources = false
+        if !selectedSourceID.isEmpty {
+            await search()
+        } else if discoverySources.isEmpty && errorMessage == nil {
+            errorMessage = "No compatible manga sources are currently available."
         }
     }
-
     private func loadRepositoryProviders() async {
         guard let repoURL = URL(string: repositoryURL),
               repoURL.scheme == "https",
