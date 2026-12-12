@@ -14,9 +14,12 @@ object MihonCoroutineBridge {
         searchTitles(source, query, 1)
 
     @JvmStatic
-    fun searchTitles(source: Source, query: String, page: Int): List<String> =
-        searchMangaPage(source, query, page)["mangas"] as List<Map<String, Any?>>
-            .mapNotNull { it["title"] as? String }
+    fun searchTitles(source: Source, query: String, page: Int): List<String> {
+        require(page >= 1) { "Search page must be a positive integer." }
+        return runBlocking {
+            source.getSearchManga(page, query, FilterList()).mangas.map { it.title }
+        }
+    }
 
     /**
      * Preserve source URLs and catalogue metadata for the detail/reader lifecycle.
