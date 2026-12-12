@@ -81,7 +81,7 @@ struct ContentView: View {
         )) {
             Button("OK", role: .cancel) { errorMessage = nil }
         } message: {
-            Text(errorMessage ?? "Please check the URL and try again.")
+            Text(errorMessage ?? "Please try again.")
         }
     }
 
