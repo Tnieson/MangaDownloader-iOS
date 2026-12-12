@@ -527,7 +527,7 @@ struct ContentView: View {
                     .font(.subheadline).foregroundStyle(.secondary)
                 if library.records.isEmpty {
                     ContentUnavailableView("Your library is empty", systemImage: "books.vertical",
-                        description: Text("Import a ZIP or CBZ manga archive, PDF, or image collection to start reading."))
+                        description: Text("Import ZIP or CBZ archives, CBR or RAR files, image-based EPUBs, PDFs, or individual page images to start reading."))
                         .frame(maxWidth: .infinity, minHeight: 260)
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 240, maximum: 360), spacing: 12)], spacing: 12) {
