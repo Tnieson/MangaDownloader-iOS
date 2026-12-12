@@ -124,6 +124,29 @@ public final class ExtensionHost {
                 }
                 return result.append('}').toString();
             }
+            if ("getMangaUpdate".equals(action)) {
+                Loaded item = requireLoaded(required(fields, "extensionId"));
+                Object source = requireMihonSource(item, fields.get("sourceId"));
+                return mapJson(invokeMihonMap(source, required(fields, "mangaUrl"),
+                    required(fields, "title"), fields.get("thumbnailUrl")));
+            }
+            if ("getChapterPages".equals(action)) {
+                Loaded item = requireLoaded(required(fields, "extensionId"));
+                Object source = requireMihonSource(item, fields.get("sourceId"));
+                float number;
+                long uploaded;
+                try {
+                    number = Float.parseFloat(valueOrDefault(fields.get("chapterNumber"), "-1"));
+                    uploaded = Long.parseLong(valueOrDefault(fields.get("dateUpload"), "0"));
+                } catch (NumberFormatException invalid) {
+                    throw new IllegalArgumentException("Chapter number or upload date is invalid.");
+                }
+                List<?> pages = invokeMihonPages(source, required(fields, "chapterUrl"),
+                    required(fields, "chapterName"), number, uploaded, fields.get("scanlator"));
+                Map<String, Object> response = new LinkedHashMap<String, Object>();
+                response.put("pages", pages);
+                return mapJson(response);
+            }
             if ("unloadExtension".equals(action)) return unload(required(fields, "extensionId"));
             throw new IllegalArgumentException("Unsupported host action: " + action);
         } catch (Exception error) {
@@ -133,6 +156,65 @@ public final class ExtensionHost {
                 reported.getMessage() == null ? reported.getClass().getSimpleName() : reported.getMessage()
             ) + "}";
         }
+    }
+
+    private static Object requireMihonSource(Loaded item, String requestedId) {
+        if (item.fixtureExtension != null || item.mihonSourceInstances.isEmpty())
+            throw new IllegalStateException("This operation requires a loaded Mihon source.");
+        int index = 0;
+        if (requestedId != null && !requestedId.trim().isEmpty()) {
+            index = -1;
+            for (int i = 0; i < item.mihonSources.size(); i++)
+                if (requestedId.equals(item.mihonSources.get(i).id)) { index = i; break; }
+            if (index < 0) throw new IllegalArgumentException("Loaded extension does not expose source ID: " + requestedId);
+        }
+        return item.mihonSourceInstances.get(index);
+    }
+
+    private static Map<String, Object> invokeMihonMap(Object source, String mangaUrl, String title, String thumbnailUrl) throws Exception {
+        Class<?> api = Class.forName(MIHON_SOURCE_API, false, ExtensionHost.class.getClassLoader());
+        Class<?> bridge = Class.forName("app.mangadownloader.runtime.MihonCoroutineBridge", true, ExtensionHost.class.getClassLoader());
+        Object value = bridge.getMethod("getMangaUpdate", api, String.class, String.class, String.class)
+            .invoke(null, source, mangaUrl, title, thumbnailUrl);
+        if (!(value instanceof Map<?, ?>)) throw new IllegalStateException("Mihon bridge returned an invalid manga update.");
+        Map<String, Object> result = new LinkedHashMap<String, Object>();
+        for (Map.Entry<?, ?> e : ((Map<?, ?>) value).entrySet()) if (e.getKey() != null) result.put(String.valueOf(e.getKey()), e.getValue());
+        return result;
+    }
+
+    private static List<?> invokeMihonPages(Object source, String url, String name, float number, long uploaded, String scanlator) throws Exception {
+        Class<?> api = Class.forName(MIHON_SOURCE_API, false, ExtensionHost.class.getClassLoader());
+        Class<?> bridge = Class.forName("app.mangadownloader.runtime.MihonCoroutineBridge", true, ExtensionHost.class.getClassLoader());
+        Object value = bridge.getMethod("getChapterPages", api, String.class, String.class, Float.TYPE, Long.TYPE, String.class)
+            .invoke(null, source, url, name, Float.valueOf(number), Long.valueOf(uploaded), scanlator);
+        if (!(value instanceof List<?>)) throw new IllegalStateException("Mihon bridge returned an invalid page list.");
+        return (List<?>) value;
+    }
+
+    private static String valueOrDefault(String value, String fallback) {
+        return value == null || value.trim().isEmpty() ? fallback : value;
+    }
+
+    private static String mapJson(Object value) {
+        if (value == null) return "null";
+        if (value instanceof String || value instanceof Character) return MiniJson.quote(String.valueOf(value));
+        if (value instanceof Number || value instanceof Boolean) return String.valueOf(value);
+        if (value instanceof Map<?, ?>) {
+            StringBuilder out = new StringBuilder("{"); boolean first = true;
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) value).entrySet()) {
+                if (!first) out.append(','); first = false;
+                out.append(MiniJson.quote(String.valueOf(e.getKey()))).append(':').append(mapJson(e.getValue()));
+            }
+            return out.append('}').toString();
+        }
+        if (value instanceof Iterable<?>) {
+            StringBuilder out = new StringBuilder("["); boolean first = true;
+            for (Object item : (Iterable<?>) value) {
+                if (!first) out.append(','); first = false; out.append(mapJson(item));
+            }
+            return out.append(']').toString();
+        }
+        return MiniJson.quote(String.valueOf(value));
     }
 
     private static Map<String, Object> searchMihonSource(Object source, String query, int page) throws Exception {
