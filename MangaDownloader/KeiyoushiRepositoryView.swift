@@ -7,6 +7,7 @@ struct KeiyoushiRepositoryView: View {
     @State private var errorMessage: String?
     @State private var searchText = ""
     @State private var selectedLanguage = "all"
+    @AppStorage("keiyoushi.repositoryURL") private var repositoryURL = KeiyoushiRepositoryIndex.defaultURL.absoluteString
 
     private var languages: [String] {
         let values = Set((index?.extensions ?? []).flatMap { $0.sources.map { $0.language.lowercased() } })
@@ -40,6 +41,14 @@ struct KeiyoushiRepositoryView: View {
                                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             }
                             .padding(.vertical, 4)
+                        }
+                        Section("Repository") {
+                            TextField("HTTPS index.pb URL", text: $repositoryURL)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                                .onSubmit { Task { await refresh() } }
+                            Button("Refresh repository") { Task { await refresh() } }
                         }
                         Section {
                             Picker("Language", selection: $selectedLanguage) {
@@ -122,7 +131,10 @@ struct KeiyoushiRepositoryView: View {
         errorMessage = nil
         defer { isLoading = false }
         do {
-            index = try await KeiyoushiRepositoryService.fetchIndex()
+            guard let url = URL(string: repositoryURL), url.scheme == "https" else {
+                throw KeiyoushiRepositoryService.RepositoryError.badResponse
+            }
+            index = try await KeiyoushiRepositoryService.fetchIndex(from: url)
         } catch {
             errorMessage = error.localizedDescription
         }
