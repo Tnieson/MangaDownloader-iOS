@@ -965,10 +965,16 @@ private struct MangaWebView: UIViewRepresentable {
     }
 }
 
+private struct BookSpread {
+    let leftPage: URL?
+    let rightPage: URL
+}
+
 private struct MangaReaderView: View {
     let record: LocalChapterRecord
     @Environment(\.dismiss) private var dismiss
     @State private var currentPage = 0
+
     private var pageURLs: [URL] {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let root = documents.appendingPathComponent("MangaLibrary", isDirectory: true)
@@ -981,40 +987,177 @@ private struct MangaReaderView: View {
         }
         return []
     }
+
     var body: some View {
-        NavigationStack {
-            TabView(selection: $currentPage) {
-                ForEach(Array(pageURLs.enumerated()), id: \.offset) { index, url in
-                    Group {
-                        if let image = UIImage(contentsOfFile: url.path) {
-                            Image(uiImage: image).resizable().scaledToFit()
-                        } else {
-                            ContentUnavailableView("Page unavailable", systemImage: "photo")
-                        }
+        GeometryReader { geometry in
+            let wide = geometry.size.width >= 620
+            let spreads = makeSpreads(pages: pageURLs, wide: wide)
+            ZStack {
+                Color.black.ignoresSafeArea()
+                BookPageCurlView(spreads: spreads, currentPage: $currentPage)
+                    .ignoresSafeArea()
+                VStack {
+                    HStack {
+                        Button("Close") { dismiss() }
+                            .font(.headline)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .background(.ultraThinMaterial, in: Capsule())
+                        Spacer()
+                        Text(record.chapterTitle)
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .background(.ultraThinMaterial, in: Capsule())
                     }
-                    .tag(index)
-                    .background(Color.black)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 8)
+                    Spacer()
+                    HStack {
+                        Text(record.seriesTitle)
+                        Spacer()
+                        Text("\(min(currentPage + 1, max(spreads.count, 1)))/\(max(spreads.count, 1)) spreads")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.8))
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: .automatic))
-            .background(Color.black)
-            .ignoresSafeArea()
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Close") { dismiss() }
-                }
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: 2) {
-                        Text(record.seriesTitle).font(.headline).lineLimit(1)
-                        Text("\(record.chapterTitle) · \(currentPage + 1)/\(max(pageURLs.count, 1))")
-                            .font(.caption).foregroundStyle(.secondary)
-                        Text("Scanlation: \(record.groupNames?.joined(separator: ", ") ?? "Not listed") · MangaDex")
-                            .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
-                    }
-                }
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background(Color.black)
         .preferredColorScheme(.dark)
+        .statusBarHidden(true)
+    }
+
+    private func makeSpreads(pages: [URL], wide: Bool) -> [BookSpread] {
+        guard !pages.isEmpty else { return [] }
+        if !wide {
+            return pages.map { BookSpread(leftPage: nil, rightPage: $0) }
+        }
+        var result = [BookSpread(leftPage: nil, rightPage: pages[0])]
+        var index = 1
+        while index < pages.count {
+            let right = pages[index]
+            let left = index + 1 < pages.count ? pages[index + 1] : nil
+            result.append(BookSpread(leftPage: left, rightPage: right))
+            index += 2
+        }
+        return result
+    }
+}
+
+private struct BookSpreadView: View {
+    let spread: BookSpread
+    let wide: Bool
+
+    var body: some View {
+        GeometryReader { geometry in
+            HStack(spacing: 1) {
+                if wide {
+                    page(spread.leftPage)
+                        .frame(width: geometry.size.width / 2)
+                    page(spread.rightPage)
+                        .frame(width: geometry.size.width / 2)
+                } else {
+                    page(spread.rightPage)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .background(Color.black)
+        }
+        .background(Color.black)
+    }
+
+    @ViewBuilder
+    private func page(_ url: URL?) -> some View {
+        if let url, let image = UIImage(contentsOfFile: url.path) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.black)
+        } else {
+            Color.black
+        }
+    }
+}
+
+private struct SpreadHostingController: UIHostingController<BookSpreadView> {
+    let spreadIndex: Int
+    init(rootView: BookSpreadView, spreadIndex: Int) {
+        self.spreadIndex = spreadIndex
+        super.init(rootView: rootView)
+        view.backgroundColor = .black
+    }
+    @objc required dynamic init?(coder aDecoder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+}
+
+private struct BookPageCurlView: UIViewControllerRepresentable {
+    let spreads: [BookSpread]
+    @Binding var currentPage: Int
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIViewController(context: Context) -> UIPageViewController {
+        let controller = UIPageViewController(
+            transitionStyle: .pageCurl,
+            navigationOrientation: .horizontal,
+            options: [UIPageViewController.OptionsKey.spineLocation: NSNumber(value: UIPageViewController.SpineLocation.min.rawValue)]
+        )
+        controller.dataSource = context.coordinator
+        controller.delegate = context.coordinator
+        controller.isDoubleSided = false
+        controller.view.backgroundColor = .black
+        if !spreads.isEmpty {
+            let first = context.coordinator.makeController(index: min(currentPage, spreads.count - 1))
+            controller.setViewControllers([first], direction: .reverse, animated: false)
+        }
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIPageViewController, context: Context) {
+        context.coordinator.parent = self
+        guard !spreads.isEmpty else { return }
+        let target = min(max(currentPage, 0), spreads.count - 1)
+        guard target != context.coordinator.displayedIndex else { return }
+        let direction: UIPageViewController.NavigationDirection = target > context.coordinator.displayedIndex ? .reverse : .forward
+        let page = context.coordinator.makeController(index: target)
+        controller.setViewControllers([page], direction: direction, animated: false)
+        context.coordinator.displayedIndex = target
+    }
+
+    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+        var parent: BookPageCurlView
+        var displayedIndex = 0
+
+        init(_ parent: BookPageCurlView) { self.parent = parent }
+
+        func makeController(index: Int) -> SpreadHostingController {
+            let spread = parent.spreads[index]
+            let wide = spread.leftPage != nil
+            let view = BookSpreadView(spread: spread, wide: wide)
+            return SpreadHostingController(rootView: view, spreadIndex: index)
+        }
+
+        func pageViewController(_ pageViewController: UIPageViewController, viewControllerBefore viewController: UIViewController) -> UIViewController? {
+            guard let page = viewController as? SpreadHostingController, page.spreadIndex > 0 else { return nil }
+            return makeController(index: page.spreadIndex - 1)
+        }
+
+        func pageViewController(_ pageViewController: UIPageViewController, viewControllerAfter viewController: UIViewController) -> UIViewController? {
+            guard let page = viewController as? SpreadHostingController, page.spreadIndex + 1 < parent.spreads.count else { return nil }
+            return makeController(index: page.spreadIndex + 1)
+        }
+
+        func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
+            guard completed, let page = pageViewController.viewControllers?.first as? SpreadHostingController else { return }
+            displayedIndex = page.spreadIndex
+            parent.currentPage = page.spreadIndex
+        }
     }
 }
 
