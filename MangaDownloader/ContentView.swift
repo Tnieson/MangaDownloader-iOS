@@ -301,7 +301,7 @@ struct ContentView: View {
                             }
                             selectedChapterIDs = Set(visibleChapters.filter { $0.isDownloadable }.map(\.id))
                         } label: {
-                            Label(group, systemImage: selectedGroups.contains(group) ? "checkmark.circle.fill" : "circle")
+                            Label(group, systemImage: selectedGroups.isEmpty || selectedGroups.contains(group) ? "checkmark.circle.fill" : "circle")
                         }
                     }
                 } label: {
@@ -492,6 +492,7 @@ struct ContentView: View {
         manga = nil
         chapters = []
         selectedChapterIDs = []
+        selectedGroups.removeAll()
         do {
             let result = try await service.loadSeries(from: mangaURL, language: selectedLanguage)
             manga = result.series
@@ -518,6 +519,7 @@ struct ContentView: View {
         isLoading = true
         do {
             chapters = try await service.fetchChapters(mangaID: manga.id, language: selectedLanguage)
+            selectedGroups.removeAll()
             selectedChapterIDs = Set(chapters.filter { $0.isDownloadable }.map(\.id))
             activity.insert("Loaded \(chapters.count) chapters · \(languageName(selectedLanguage))", at: 0)
         } catch {
