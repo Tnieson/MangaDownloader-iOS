@@ -29,6 +29,9 @@ jobs:
           xcodebuild -version
           xcodegen --version
 
+      - name: Generate app icon
+        run: swift scripts/generate_app_icon.swift
+
       - name: Generate Xcode project
         run: xcodegen generate
 
