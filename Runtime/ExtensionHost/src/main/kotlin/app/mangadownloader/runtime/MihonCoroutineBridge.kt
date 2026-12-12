@@ -14,10 +14,34 @@ object MihonCoroutineBridge {
         searchTitles(source, query, 1)
 
     @JvmStatic
-    fun searchTitles(source: Source, query: String, page: Int): List<String> {
+    fun searchTitles(source: Source, query: String, page: Int): List<String> =
+        searchMangaPage(source, query, page)["mangas"] as List<Map<String, Any?>>
+            .mapNotNull { it["title"] as? String }
+
+    /**
+     * Preserve source URLs and catalogue metadata for the detail/reader lifecycle.
+     */
+    @JvmStatic
+    fun searchMangaPage(source: Source, query: String, page: Int): Map<String, Any?> {
         require(page >= 1) { "Search page must be a positive integer." }
         return runBlocking {
-            source.getSearchManga(page, query, FilterList()).mangas.map { it.title }
+            val result = source.getSearchManga(page, query, FilterList())
+            val mangas = result.mangas.map { manga ->
+                linkedMapOf<String, Any?>(
+                    "title" to manga.title,
+                    "url" to manga.url,
+                    "thumbnailUrl" to manga.thumbnail_url,
+                    "author" to manga.author,
+                    "artist" to manga.artist,
+                    "description" to manga.description,
+                    "genre" to manga.genre,
+                    "status" to manga.status,
+                )
+            }
+            linkedMapOf<String, Any?>(
+                "mangas" to mangas,
+                "hasNextPage" to result.hasNextPage,
+            )
         }
     }
 }
