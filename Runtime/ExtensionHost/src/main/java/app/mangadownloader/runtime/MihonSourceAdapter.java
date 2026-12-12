@@ -38,7 +38,7 @@ public final class MihonSourceAdapter {
         Class<?> sourceApi = optionalHostApi(SOURCE_API, hostLoader);
         Class<?> factoryApi = optionalHostApi(FACTORY_API, hostLoader);
 
-        if (sourceApi == null || factoryApi == null) {
+        if (sourceApi == null) {
             throw new IllegalStateException(
                 "The host runtime is missing the Mihon Source API. Extension-bundled API copies are not accepted."
             );
@@ -48,7 +48,7 @@ public final class MihonSourceAdapter {
             return Collections.singletonList(describe(entry));
         }
 
-        if (factoryApi.isInstance(entry)) {
+        if (factoryApi != null && factoryApi.isInstance(entry)) {
             Object result = factoryApi.getMethod("createSources").invoke(entry);
             if (!(result instanceof List<?>)) {
                 throw new IllegalArgumentException("Mihon SourceFactory.createSources() did not return a List");
