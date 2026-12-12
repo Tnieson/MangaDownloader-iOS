@@ -493,7 +493,7 @@ struct ContentView: View {
                             .buttonStyle(.plain)
                             .disabled(isDownloading || (!chapter.isDownloadable && chapter.externalURL == nil))
                             if chapter.isDownloadable, let series = manga {
-                                Button { onlineReader = OnlineReaderRequest(series: series, chapter: chapter) } label: {
+                                Button { Task { await openReader(series: series, chapter: chapter) } } label: {
                                     Label("Read", systemImage: "book.pages")
                                         .font(.caption.weight(.semibold))
                                         .frame(maxWidth: .infinity)
@@ -808,6 +808,24 @@ struct ContentView: View {
                 }
             }
         case .failure(let error):
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func openReader(series: MangaDexSeries, chapter: MangaDexChapter) async {
+        do {
+            let pages = try await service.pageURLs(for: chapter)
+            guard !pages.isEmpty else {
+                errorMessage = "This chapter has no readable pages."
+                return
+            }
+            onlineReader = OnlineReaderRequest(
+                id: chapter.id,
+                seriesTitle: series.title,
+                chapterTitle: chapter.displayTitle,
+                pageURLs: pages
+            )
+        } catch {
             errorMessage = error.localizedDescription
         }
     }
@@ -1329,10 +1347,13 @@ private struct MangaReaderView: View {
     }
 }
 
+// Source-independent payload for the shared online page-curl reader.
+// Source adapters only need to resolve an ordered page manifest.
 private struct OnlineReaderRequest: Identifiable {
-    let series: MangaDexSeries
-    let chapter: MangaDexChapter
-    var id: String { chapter.id }
+    let id: String
+    let seriesTitle: String
+    let chapterTitle: String
+    let pageURLs: [URL]
 }
 
 private struct OnlineMangaReaderView: View {
@@ -1370,7 +1391,7 @@ private struct OnlineMangaReaderView: View {
                             .background(.ultraThinMaterial, in: Circle())
                             .accessibilityLabel("Close reader")
                         Spacer()
-                        Text(request.chapter.displayTitle).font(.caption.weight(.semibold)).lineLimit(1)
+                        Text(request.chapterTitle).font(.caption.weight(.semibold)).lineLimit(1)
                             .padding(.horizontal, 12).padding(.vertical, 9)
                             .background(.ultraThinMaterial, in: Capsule())
                     }
@@ -1395,7 +1416,7 @@ private struct OnlineMangaReaderView: View {
     private func readerFooter(spreads: [BookSpread], wide: Bool) -> some View {
         VStack(spacing: 8) {
             HStack {
-                Text(request.series.title).lineLimit(1)
+                Text(request.seriesTitle).lineLimit(1)
                 Spacer()
                 Text("\(wide ? "Spread" : "Page") \(spreads.isEmpty ? 0 : min(currentPage + 1, spreads.count)) of \(spreads.count)")
                     .monospacedDigit()
@@ -1423,12 +1444,8 @@ private struct OnlineMangaReaderView: View {
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
     }
     private func loadPages() async {
-        do {
-            pageURLs = try await MangaDexService().pageURLs(for: request.chapter)
-            if pageURLs.isEmpty { errorMessage = "This chapter has no readable pages." }
-        } catch {
-            errorMessage = error.localizedDescription
-        }
+        pageURLs = request.pageURLs
+        if pageURLs.isEmpty { errorMessage = "This chapter has no readable pages." }
         isLoading = false
     }
 
