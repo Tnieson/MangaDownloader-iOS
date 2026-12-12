@@ -6,6 +6,7 @@ A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloade
 
 - iPhone Duo-ready adaptive shell built with the iOS 27.1 SDK: the unfolded inner display uses a full-height navigation rail in both portrait and landscape, while the folded outer display returns to compact bottom navigation. Layout responds to the app window's size classes and safe areas rather than fixed device dimensions.
 - Persistent Source Manager in Settings with enable/disable controls for built-in source entries and custom website shortcuts that open in the in-app browser. MangaDex is currently the only native searchable catalog; other listed websites are browser access until separately permitted native connectors are implemented.
+- A featured One Piece entry on Discover opens the official MANGA Plus title page inside the app's browser. Publisher-controlled chapter access, regional availability, first-read rules, and subscriptions remain enforced by MANGA Plus; chapter images are not extracted into the native page-curl reader.
 - MangaDex title discovery and search with cover art, descriptions, and direct selection into the series/chapter workflow, plus URL-based loading through the public MangaDex API.
 - Other HTTP/HTTPS manga website URLs open in an in-app browser with address entry, reload, and swipe navigation. This makes the app useful for browsing sites that do not yet have a native downloader adapter.
 - Language selection, scanlation group filtering, and chapter selection (All / None), with group credits displayed in chapter details and the reader.
@@ -18,7 +19,7 @@ A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloade
 
 ## Current limitations
 
-**MangaDex is currently the only source with native chapter-list and download integration.** Other sites open in the built-in browser, but their chapters are not yet parsed or downloaded into the offline library. The upstream desktop project has hundreds of site adapters and browser-backed downloader components; those Go/browser components are not included in this iOS app. Native adapters must be implemented and tested individually. Sites that require desktop Chromium, JavaScript challenges, or Cloudflare verification may not work reliably in the iOS browser.
+**MangaDex is currently the only source with native chapter-list and download integration.** MANGA Plus is surfaced as an official in-app browser destination for One Piece, not as a native page-image adapter. Other sites open in the built-in browser, but their chapters are not yet parsed or downloaded into the offline library. The upstream desktop project has hundreds of site adapters and browser-backed downloader components; those Go/browser components are not included in this iOS app. Native adapters must be implemented and tested individually. Sites that require desktop Chromium, JavaScript challenges, or Cloudflare verification may not work reliably in the iOS browser.
 
 The app is intended for free-to-read content and does not provide paid access, bypass subscriptions or paywalls, or remove DRM. Users should follow each site's terms and the rights holder's permissions.
 
