@@ -180,6 +180,28 @@ struct MangaSourceManagerView: View {
                     .padding(.vertical, 4)
                 }
 
+                Section("Native reader sources") {
+                    if store.nativeSources.isEmpty {
+                        Label {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("No native online sources installed")
+                                    .font(.subheadline.weight(.medium))
+                                Text("A source appears here only after it can search manga, list chapters, and provide page images to the built-in reader.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "books.vertical")
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    } else {
+                        ForEach(store.nativeSources) { source in
+                            sourceRow(source)
+                        }
+                    }
+                }
+
                 Section("Website shortcuts · browser only") {
                     ForEach(store.sources.filter { !$0.isCustom }) { source in
                         sourceRow(source)
