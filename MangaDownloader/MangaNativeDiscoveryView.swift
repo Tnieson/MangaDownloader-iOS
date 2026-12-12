@@ -84,10 +84,15 @@ struct MangaNativeDiscoveryView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
+            Button(action: onImport) {
+                Label("Import from Files", systemImage: "folder.badge.plus")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityHint("Choose manga archives or page files from the Files app")
             Menu {
-                Button(action: onImport) {
-                    Label("Import manga", systemImage: "square.and.arrow.down")
-                }
                 Button(action: onManageSources) {
                     Label("Manage websites", systemImage: "slider.horizontal.3")
                 }
@@ -95,9 +100,9 @@ struct MangaNativeDiscoveryView: View {
                 Image(systemName: "ellipsis.circle")
                     .font(.title2)
                     .foregroundStyle(.primary)
-                    .frame(width: 42, height: 42)
+                    .frame(width: 38, height: 42)
             }
-            .accessibilityLabel("Discover actions")
+            .accessibilityLabel("More discovery actions")
         }
     }
 
