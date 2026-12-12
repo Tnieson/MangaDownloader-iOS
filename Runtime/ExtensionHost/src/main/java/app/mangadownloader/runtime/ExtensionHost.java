@@ -3,26 +3,26 @@ package app.mangadownloader.runtime;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Small host prototype. The JSON boundary is intended to remain stable when
- * the fixture contract is replaced by the approved Mihon source API.
- */
 public final class ExtensionHost {
     private static final Map<String, Loaded> loaded = new LinkedHashMap<String, Loaded>();
 
     private static final class Loaded {
         final ExtensionMetadata metadata;
         final URLClassLoader classLoader;
-        final MangaExtension extension;
+        final MangaExtension fixtureExtension;
+        final List<MihonSourceAdapter.SourceInfo> mihonSources;
 
-        Loaded(ExtensionMetadata metadata, URLClassLoader classLoader, MangaExtension extension) {
+        Loaded(ExtensionMetadata metadata, URLClassLoader classLoader,
+               MangaExtension fixtureExtension, List<MihonSourceAdapter.SourceInfo> mihonSources) {
             this.metadata = metadata;
             this.classLoader = classLoader;
-            this.extension = extension;
+            this.fixtureExtension = fixtureExtension;
+            this.mihonSources = mihonSources;
         }
     }
 
@@ -32,16 +32,20 @@ public final class ExtensionHost {
         try {
             Map<String, String> fields = MiniJson.parseObject(request);
             String action = required(fields, "action");
-            if ("ping".equals(action)) return "{\"ok\":true,\"runtime\":\"fixture-host\"}";
+            if ("ping".equals(action)) return "{\"ok\":true,\"runtime\":\"extension-host-prototype\"}";
             if ("inspectExtension".equals(action)) {
-                ExtensionMetadata metadata = ExtensionMetadata.read(required(fields, "jarPath"));
-                return metadataJson(metadata);
+                return metadataJson(ExtensionMetadata.read(required(fields, "jarPath")));
             }
             if ("loadExtension".equals(action)) return load(required(fields, "jarPath"));
             if ("listSources".equals(action)) return listSources();
             if ("searchManga".equals(action)) {
                 Loaded item = requireLoaded(required(fields, "extensionId"));
-                List<String> titles = item.extension.search(required(fields, "query"));
+                if (item.fixtureExtension == null) {
+                    throw new UnsupportedOperationException(
+                        "Real Mihon Source search requires the Kotlin coroutine bridge; source enumeration is available."
+                    );
+                }
+                List<String> titles = item.fixtureExtension.search(required(fields, "query"));
                 StringBuilder result = new StringBuilder("{\"ok\":true,\"items\":[");
                 for (int i = 0; i < titles.size(); i++) {
                     if (i > 0) result.append(',');
@@ -52,7 +56,9 @@ public final class ExtensionHost {
             if ("unloadExtension".equals(action)) return unload(required(fields, "extensionId"));
             throw new IllegalArgumentException("Unsupported host action: " + action);
         } catch (Exception error) {
-            return "{\"ok\":false,\"error\":" + MiniJson.quote(error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()) + "}";
+            return "{\"ok\":false,\"error\":" + MiniJson.quote(
+                error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()
+            ) + "}";
         }
     }
 
@@ -62,23 +68,36 @@ public final class ExtensionHost {
               "1.4".equals(metadata.extensionLibrary) ||
               "1.5".equals(metadata.extensionLibrary) ||
               "1.6".equals(metadata.extensionLibrary))) {
-            throw new IllegalArgumentException("Fixture host metadata gate accepts extension-lib 1.3–1.6 only; this is not a real compatibility guarantee");
+            throw new IllegalArgumentException("This prototype currently accepts extension-lib 1.3–1.6 metadata only.");
         }
+
         URLClassLoader loader = new URLClassLoader(
             new URL[] { Paths.get(jarPath).toUri().toURL() },
-            MangaExtension.class.getClassLoader()
+            ExtensionHost.class.getClassLoader()
         );
         try {
-            Class<?> type = Class.forName(metadata.extensionClass, true, loader);
-            if (!MangaExtension.class.isAssignableFrom(type)) {
-                throw new IllegalArgumentException("Fixture class does not implement the prototype MangaExtension contract");
+            String entryName = metadata.extensionClass.isEmpty()
+                ? metadata.extensionFactory : metadata.extensionClass;
+            Class<?> type = Class.forName(entryName, true, loader);
+
+            MangaExtension fixture = null;
+            List<MihonSourceAdapter.SourceInfo> mihonSources = new ArrayList<MihonSourceAdapter.SourceInfo>();
+            if (MangaExtension.class.isAssignableFrom(type)) {
+                fixture = (MangaExtension) type.getDeclaredConstructor().newInstance();
+            } else {
+                mihonSources = MihonSourceAdapter.instantiate(type, loader);
+                if (mihonSources.isEmpty()) {
+                    throw new IllegalArgumentException("Mihon entry point did not provide any sources.");
+                }
             }
-            MangaExtension extension = (MangaExtension) type.newInstance();
+
             String id = metadata.packageName;
-            Loaded previous = loaded.put(id, new Loaded(metadata, loader, extension));
+            Loaded previous = loaded.put(id, new Loaded(metadata, loader, fixture, mihonSources));
             if (previous != null) previous.classLoader.close();
+            String displayName = fixture != null ? fixture.getName() : mihonSources.get(0).name;
             return "{\"ok\":true,\"extensionId\":" + MiniJson.quote(id) +
-                ",\"name\":" + MiniJson.quote(extension.getName()) + "}";
+                ",\"name\":" + MiniJson.quote(displayName) +
+                ",\"sourceCount\":" + (fixture != null ? 1 : mihonSources.size()) + "}";
         } catch (Exception error) {
             loader.close();
             throw error;
@@ -89,11 +108,25 @@ public final class ExtensionHost {
         StringBuilder result = new StringBuilder("{\"ok\":true,\"sources\":[");
         boolean first = true;
         for (Map.Entry<String, Loaded> entry : loaded.entrySet()) {
-            if (!first) result.append(',');
-            first = false;
-            result.append("{\"extensionId\":").append(MiniJson.quote(entry.getKey()))
-                .append(",\"sourceId\":").append(MiniJson.quote(entry.getValue().extension.getSourceId()))
-                .append(",\"name\":").append(MiniJson.quote(entry.getValue().extension.getName())).append('}');
+            Loaded item = entry.getValue();
+            if (item.fixtureExtension != null) {
+                if (!first) result.append(',');
+                first = false;
+                result.append("{\"extensionId\":").append(MiniJson.quote(entry.getKey()))
+                    .append(",\"sourceId\":").append(MiniJson.quote(item.fixtureExtension.getSourceId()))
+                    .append(",\"name\":").append(MiniJson.quote(item.fixtureExtension.getName()))
+                    .append(",\"language\":\"en\",\"supportsLatest\":true}");
+            } else {
+                for (MihonSourceAdapter.SourceInfo source : item.mihonSources) {
+                    if (!first) result.append(',');
+                    first = false;
+                    result.append("{\"extensionId\":").append(MiniJson.quote(entry.getKey()))
+                        .append(",\"sourceId\":").append(MiniJson.quote(source.id))
+                        .append(",\"name\":").append(MiniJson.quote(source.name))
+                        .append(",\"language\":").append(MiniJson.quote(source.language))
+                        .append(",\"supportsLatest\":").append(source.supportsLatest).append('}');
+                }
+            }
         }
         return result.append("]}").toString();
     }
