@@ -7,12 +7,15 @@ PACKAGE_DIR="$MODULE/src/eu/kanade/tachiyomi/extension/en/runtimeprobe"
 
 mkdir -p "$PACKAGE_DIR"
 cat > "$MODULE/build.gradle.kts" <<'GRADLE'
+import io.github.keiyoushi.gradle.api.ContentWarning
+
 plugins {
     alias(kei.plugins.extension)
 }
 
 keiyoushi {
     name = "Runtime Probe"
+    contentWarning = ContentWarning.MIXED
     source {
         lang = "en"
         baseUrl = "https://example.org"
