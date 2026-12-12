@@ -16,15 +16,6 @@ struct MangaSource: Identifiable, Codable, Equatable {
 
     static let builtIns: [MangaSource] = [
         MangaSource(
-            id: "mangadex",
-            name: "MangaDex",
-            website: "https://mangadex.org",
-            capability: .nativeCatalog,
-            isEnabled: true,
-            isCustom: false,
-            note: "Native catalog search and chapter support."
-        ),
-        MangaSource(
             id: "mangaplus",
             name: "MANGA Plus",
             website: "https://mangaplus.shueisha.co.jp/",
@@ -125,7 +116,7 @@ final class MangaSourceStore: ObservableObject {
             capability: .website,
             isEnabled: true,
             isCustom: true,
-            note: "Custom website shortcut. It opens in the in-app browser; automatic catalog parsing is not implied."
+            note: "Browser shortcut only. It does not provide native catalog or reader integration."
         )
         sources.append(source)
         save()
@@ -180,16 +171,16 @@ struct MangaSourceManagerView: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Choose which sources are available in the app.")
+                        Text("Website shortcuts are separate from the built-in reader.")
                             .font(.subheadline)
-                        Text("Only MangaDex currently provides native catalog search. Other listed sources open their official websites until a permitted native integration is implemented.")
+                        Text("These entries open publisher or service websites in the in-app browser. They do not provide native manga search, chapter downloads, or page images. Native reader integrations will be listed separately after they are implemented and verified.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
                 }
 
-                Section("Built-in sources") {
+                Section("Website shortcuts · browser only") {
                     ForEach(store.sources.filter { !$0.isCustom }) { source in
                         sourceRow(source)
                     }
@@ -210,7 +201,7 @@ struct MangaSourceManagerView: View {
                         Label("Add website source", systemImage: "plus.circle.fill")
                     }
                 } footer: {
-                    Text("Custom websites are saved as in-app browser shortcuts. They do not automatically become searchable manga catalogs.")
+                    Text("Custom websites are browser shortcuts only. Adding a URL does not make it a native manga source or reader.")
                 }
             }
             .navigationTitle("Sources")
