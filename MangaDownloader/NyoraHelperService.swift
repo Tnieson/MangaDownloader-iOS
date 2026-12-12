@@ -59,10 +59,11 @@ struct NyoraHelperService: Sendable {
         return entries.compactMap { item in
             guard let url = item["url"] as? String,
                   let title = item["title"] as? String else { return nil }
-            let id = String(describing: item["id"] ?? url)
+            let sourceEntryID = String(describing: item["id"] ?? url)
             let cover = item["coverUrl"] as? String ?? item["coverURL"] as? String ?? ""
             return MangaCatalogEntry(
-                id: id,
+                // A title can appear in several source results; keep SwiftUI identity unique.
+                id: sourceID + "|" + sourceEntryID,
                 sourceID: sourceID,
                 title: title,
                 description: item["description"] as? String ?? "",
@@ -114,9 +115,15 @@ struct NyoraHelperService: Sendable {
             query.append(URLQueryItem(name: "branch", value: branch))
         }
         let root = try await get("/manga/pages", query: query)
-        let pages = (root["pages"] as? [[String: Any]]) ?? []
-        return pages.compactMap { item in
-            guard let raw = item["url"] as? String else { return nil }
+        // The helper contract returns { pages: [{ url, headers? }] }. Accept a
+        // string URL too so older helper payloads remain readable.
+        let pages = root["pages"] as? [Any] ?? []
+        return pages.compactMap { value in
+            if let raw = value as? String {
+                return proxiedImageURL(raw)
+            }
+            guard let item = value as? [String: Any],
+                  let raw = item["url"] as? String else { return nil }
             let headers = item["headers"] as? [String: String] ?? [:]
             return proxiedImageURL(raw, headers: headers)
         }
@@ -149,7 +156,7 @@ struct NyoraHelperService: Sendable {
         if raw.hasPrefix("data:") || raw.hasPrefix("blob:") { return URL(string: raw) }
         if raw.hasPrefix("/image?u=") {
             var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
-            components.path = raw.components(separatedBy: "?").first ?? "/image"
+            components.path = "/image"
             components.percentEncodedQuery = raw.components(separatedBy: "?").dropFirst().joined(separator: "?")
             if !headers.isEmpty, !(components.percentEncodedQuery?.contains("h=") ?? false) {
                 var items = components.queryItems ?? []
@@ -159,10 +166,13 @@ struct NyoraHelperService: Sendable {
             return components.url
         }
         if let url = URL(string: raw), url.path.contains("/image"), url.query?.contains("u=") == true {
+            // The helper may serialize its own loopback image URL. Repoint that
+            // proxy URL to the public helper host; wrapping the loopback URL as
+            // the image target would be rejected by the helper's SSRF guard.
             var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
             components.path = url.path
             components.percentEncodedQuery = url.percentEncodedQuery
-            if headers.isEmpty == false, !(url.query?.contains("h=") ?? false) {
+            if !headers.isEmpty, !(url.query?.contains("h=") ?? false) {
                 var items = components.queryItems ?? []
                 items.append(contentsOf: headers.map { URLQueryItem(name: "h", value: "\($0.key):\($0.value)") })
                 components.queryItems = items
