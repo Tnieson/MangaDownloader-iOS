@@ -343,12 +343,14 @@ struct MangaNativeDiscoveryView: View {
                             Task { await openManga(manga) }
                         } label: {
                             VStack(alignment: .leading, spacing: 7) {
-                                AsyncImage(url: manga.coverURL) { image in
-                                    image.resizable().scaledToFill()
-                                } placeholder: {
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .fill(Color(uiColor: .tertiarySystemFill))
-                                        .overlay(Image(systemName: "book.closed").foregroundStyle(.secondary))
+                                Group {
+                                    if let coverURL = manga.coverURL {
+                                        MangaRemoteImage(url: coverURL, contentMode: .fill)
+                                    } else {
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .fill(Color(uiColor: .tertiarySystemFill))
+                                            .overlay(Image(systemName: "book.closed").foregroundStyle(.secondary))
+                                    }
                                 }
                                 .frame(maxWidth: .infinity)
                                 .aspectRatio(0.68, contentMode: .fit)
@@ -389,10 +391,12 @@ struct MangaNativeDiscoveryView: View {
             .buttonStyle(.plain)
 
             HStack(alignment: .top, spacing: 14) {
-                AsyncImage(url: manga.coverURL) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    RoundedRectangle(cornerRadius: 9).fill(Color(uiColor: .tertiarySystemFill))
+                Group {
+                    if let coverURL = manga.coverURL {
+                        MangaRemoteImage(url: coverURL, contentMode: .fill)
+                    } else {
+                        RoundedRectangle(cornerRadius: 9).fill(Color(uiColor: .tertiarySystemFill))
+                    }
                 }
                 .frame(width: 112, height: 158)
                 .clipShape(RoundedRectangle(cornerRadius: 9))
