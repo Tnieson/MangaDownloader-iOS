@@ -170,8 +170,9 @@ struct NyoraHelperService: Sendable {
             // proxy URL to the public helper host; wrapping the loopback URL as
             // the image target would be rejected by the helper's SSRF guard.
             var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
+            let sourceComponents = URLComponents(url: url, resolvingAgainstBaseURL: false)
             components.path = url.path
-            components.percentEncodedQuery = url.percentEncodedQuery
+            components.percentEncodedQuery = sourceComponents?.percentEncodedQuery
             if !headers.isEmpty, !(url.query?.contains("h=") ?? false) {
                 var items = components.queryItems ?? []
                 items.append(contentsOf: headers.map { URLQueryItem(name: "h", value: "\($0.key):\($0.value)") })
