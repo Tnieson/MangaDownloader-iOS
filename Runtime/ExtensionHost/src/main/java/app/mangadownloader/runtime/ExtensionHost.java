@@ -54,7 +54,23 @@ public final class ExtensionHost {
                     if (item.mihonSourceInstances.isEmpty()) {
                         throw new IllegalStateException("Loaded Mihon extension has no source instances.");
                     }
-                    titles = searchMihonSource(item.mihonSourceInstances.get(0), query);
+                    String requestedSourceId = fields.get("sourceId");
+                    int sourceIndex = 0;
+                    if (requestedSourceId != null && !requestedSourceId.trim().isEmpty()) {
+                        sourceIndex = -1;
+                        for (int i = 0; i < item.mihonSources.size(); i++) {
+                            if (requestedSourceId.equals(item.mihonSources.get(i).id)) {
+                                sourceIndex = i;
+                                break;
+                            }
+                        }
+                        if (sourceIndex < 0) {
+                            throw new IllegalArgumentException(
+                                "Loaded extension does not expose source ID: " + requestedSourceId
+                            );
+                        }
+                    }
+                    titles = searchMihonSource(item.mihonSourceInstances.get(sourceIndex), query);
                 }
                 StringBuilder result = new StringBuilder("{\"ok\":true,\"items\":[");
                 for (int i = 0; i < titles.size(); i++) {
