@@ -63,6 +63,7 @@ struct MangaNativeDiscoveryView: View {
             }
             guard let source = sources.first(where: {
                 normalizedSourceName($0.name) == normalizedSourceName(provider.name)
+                    && normalizedLanguage($0.language) == normalizedLanguage(provider.language)
             }) else { return nil }
             return KeiyoushiNativeSourceMatch(provider: provider, source: source)
         }
@@ -76,6 +77,11 @@ struct MangaNativeDiscoveryView: View {
     private func normalizedSourceName(_ value: String) -> String {
         value.lowercased().filter { $0.isLetter || $0.isNumber }
             .replacingOccurrences(of: "english", with: "")
+    }
+
+    private func normalizedLanguage(_ value: String) -> String {
+        let language = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return language.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? language
     }
 
     private var selectedSource: NyoraAvailableSource? {
