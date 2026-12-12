@@ -7,16 +7,13 @@ A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloade
 - iPhone Duo-ready adaptive shell built with the iOS 27.1 SDK: the unfolded inner display uses a full-height navigation rail in both portrait and landscape, while the folded outer display returns to compact bottom navigation. Layout responds to the app window's size classes and safe areas rather than fixed device dimensions.
 - Source Manager in Settings with enable/disable controls for publisher website shortcuts and custom browser shortcuts. Website entries are explicitly labeled browser-only and are not presented as native reader integrations.
 - Other HTTP/HTTPS manga website URLs open in an in-app browser with address entry, reload, and swipe navigation. This makes the app useful for browsing sites that do not yet have a native downloader adapter.
-- Language selection, scanlation group filtering, and chapter selection (All / None), with group credits displayed in chapter details and the reader.
-- Sequential MangaDex chapter-page downloads to local Documents storage, with temporary API-failure retries and cleanup of incomplete chapters.
-- Online MangaDex chapter reader that retrieves the chapter page manifest first, then loads page images progressively as the reader displays them; it uses the same full-screen right-to-left page-curl and Duo two-page spread layout without first saving the whole chapter.
-- Offline chapter library with MangaDex cover artwork, adaptive card grids, ZIP/CBZ/PDF/image imports staged safely from Files and iCloud providers, and import progress/error feedback.
+- Offline chapter library with adaptive card grids, ZIP/CBZ/PDF/image imports staged safely from Files and iCloud providers, and import progress/error feedback.
 - Import user-provided ZIP/CBZ manga archives, PDF documents, and individual image pages into the built-in offline reader. ZIP/CBZ pages are sorted naturally and PDF pages are rendered into reader-ready images.
 - Full-screen manga reader using a native UIKit page-curl controller. On unfolded Duo landscape it presents a right-to-left two-page book spread, with the opening page by itself; in portrait it uses a single full-display page. Reader controls include previous/next navigation and a page-position slider, and the reading position is preserved when switching between single-page and spread layouts.
 
 ## Current limitations
 
-**There are currently no enabled native online source adapters.** Discover no longer presents browser shortcuts as if they were readable manga sources. Publisher and custom websites remain available under Settings as clearly labeled browser-only shortcuts. The existing MangaDex integration is no longer included in the default source list; the local/offline reader and user imports remain available. New native connectors must be implemented and tested individually before they appear as reader sources.
+**There are currently no native online source adapters exposed in Discover.** Browser shortcuts remain available under Settings but are explicitly labeled as website-only. MangaDex has been removed from the default source list and from Discover; its older API and online-reader code has not yet been fully removed from the project while the source-independent reader architecture is being prepared. The local/offline reader and user imports remain available. New native connectors must be implemented and tested individually before they appear as reader sources.
 
 The app is intended for free-to-read content and does not provide paid access, bypass subscriptions or paywalls, or remove DRM. Users should follow each site's terms and the rights holder's permissions.
 
