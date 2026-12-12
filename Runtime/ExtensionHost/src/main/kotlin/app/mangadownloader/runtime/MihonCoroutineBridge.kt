@@ -4,6 +4,8 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.runBlocking
 
 object MihonCoroutineBridge {
@@ -35,11 +37,18 @@ object MihonCoroutineBridge {
     @JvmStatic
     fun getMangaUpdate(source: Source, mangaUrl: String, title: String, thumbnailUrl: String?): Map<String, Any?> =
         runBlocking {
-            val manga = SManga.create().apply {
-                url = mangaUrl
-                this.title = title
-                thumbnail_url = thumbnailUrl
-                initialized = false
+            val manga = object : SManga {
+                override var url = mangaUrl
+                override var title = title
+                override var thumbnail_url = thumbnailUrl
+                override var artist: String? = null
+                override var author: String? = null
+                override var status: Int = SManga.UNKNOWN
+                override var description: String? = null
+                override var genre: String? = null
+                override var update_strategy: UpdateStrategy = UpdateStrategy.ALWAYS_UPDATE
+                override var memo: JsonObject = JsonObject(emptyMap())
+                override var initialized: Boolean = false
             }
             val update = source.getMangaUpdate(manga, emptyList(), true, true)
             val updated = update.manga
@@ -64,12 +73,14 @@ object MihonCoroutineBridge {
     fun getChapterPages(source: Source, chapterUrl: String, chapterName: String,
                         chapterNumber: Float, dateUpload: Long, scanlator: String?): List<Map<String, Any?>> =
         runBlocking {
-            val chapter = SChapter.create().apply {
-                url = chapterUrl
-                name = chapterName
-                chapter_number = chapterNumber
-                date_upload = dateUpload
-                this.scanlator = scanlator
+            val chapter = object : SChapter {
+                override var url = chapterUrl
+                override var name = chapterName
+                override var thumbnail: SChapter.Thumbnail? = null
+                override var chapter_number = chapterNumber
+                override var scanlator = scanlator
+                override var date_upload = dateUpload
+                override var memo: JsonObject = JsonObject(emptyMap())
             }
             source.getPageList(chapter).map { page ->
                 linkedMapOf<String, Any?>("index" to page.index, "url" to page.url, "imageUrl" to page.imageUrl)
