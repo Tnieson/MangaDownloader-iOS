@@ -277,7 +277,7 @@ struct ContentView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("All") { selectedChapterIDs = Set(chapters.filter { $0.externalURL == nil && $0.pages > 0 }.map(\.id)) }
+                Button("All") { selectedChapterIDs = Set(chapters.filter { $0.isDownloadable }.map(\.id)) }
                 Button("None") { selectedChapterIDs.removeAll() }
             }
             .buttonStyle(.borderless)
@@ -296,12 +296,12 @@ struct ContentView: View {
                             }
                         } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: selectedChapterIDs.contains(chapter.id) ? "checkmark.circle.fill" : "circle")
+                                Image(systemName: chapter.isDownloadable ? (selectedChapterIDs.contains(chapter.id) ? "checkmark.circle.fill" : "circle") : "minus.circle")
                                     .font(.title3)
-                                    .foregroundStyle(selectedChapterIDs.contains(chapter.id) ? Color.accentColor : Color.secondary)
+                                    .foregroundStyle(chapter.isDownloadable && selectedChapterIDs.contains(chapter.id) ? Color.accentColor : Color.secondary)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(chapter.displayTitle).font(.body.weight(.medium)).foregroundStyle(.primary)
-                                    Text([chapter.volume.map { "Vol. \($0)" }, chapter.language.uppercased(), "\(chapter.pages) pages", chapter.groupNames.isEmpty ? nil : chapter.groupNames.joined(separator: ", ")].compactMap { $0 }.joined(separator: " · "))
+                                    Text([chapter.volume.map { "Vol. \($0)" }, chapter.language.uppercased(), "\(chapter.pages) pages", chapter.groupNames.isEmpty ? nil : chapter.groupNames.joined(separator: ", "), chapter.externalURL == nil ? nil : "External source"].compactMap { $0 }.joined(separator: " · "))
                                         .font(.caption).foregroundStyle(.secondary)
                                         .lineLimit(2)
                                 }
@@ -314,7 +314,7 @@ struct ContentView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .disabled(isDownloading || chapter.externalURL != nil || chapter.pages == 0)
+                        .disabled(isDownloading || !chapter.isDownloadable)
                         if chapter.id != chapters.last?.id { Divider() }
                     }
                 }
@@ -468,7 +468,7 @@ struct ContentView: View {
             if !availableLanguages.contains(selectedLanguage) {
                 selectedLanguage = availableLanguages.first ?? "en"
             }
-            selectedChapterIDs = Set(chapters.filter { $0.externalURL == nil && $0.pages > 0 }.map(\.id))
+            selectedChapterIDs = Set(chapters.filter { $0.isDownloadable }.map(\.id))
             activity.insert("Loaded \(result.series.title) · \(chapters.count) chapters", at: 0)
         } catch {
             errorMessage = error.localizedDescription
@@ -482,7 +482,7 @@ struct ContentView: View {
         isLoading = true
         do {
             chapters = try await service.fetchChapters(mangaID: manga.id, language: selectedLanguage)
-            selectedChapterIDs = Set(chapters.filter { $0.externalURL == nil && $0.pages > 0 }.map(\.id))
+            selectedChapterIDs = Set(chapters.filter { $0.isDownloadable }.map(\.id))
             activity.insert("Loaded \(chapters.count) chapters · \(languageName(selectedLanguage))", at: 0)
         } catch {
             errorMessage = error.localizedDescription
@@ -493,7 +493,7 @@ struct ContentView: View {
     private func downloadSelectedChapters() async {
         guard let manga else { return }
         let requested = chapters.filter { selectedChapterIDs.contains($0.id) }
-        let selected = requested.filter { $0.externalURL == nil && $0.pages > 0 }
+        let selected = requested.filter { $0.isDownloadable }
         let skipped = requested.count - selected.count
         guard !selected.isEmpty else {
             errorMessage = "None of the selected chapters can be downloaded directly. Chapters hosted by external websites are not supported yet."
@@ -780,6 +780,7 @@ private struct MangaDexChapter: Identifiable {
     let pages: Int
     let externalURL: String?
     let groupNames: [String]
+    var isDownloadable: Bool { externalURL == nil && pages > 0 }
     var displayTitle: String {
         let prefix = number == "?" ? "Chapter" : "Chapter \(number)"
         return title.isEmpty ? prefix : "\(prefix) · \(title)"
