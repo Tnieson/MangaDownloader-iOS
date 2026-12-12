@@ -47,6 +47,16 @@ public final class ExtensionHost {
             if ("searchManga".equals(action)) {
                 Loaded item = requireLoaded(required(fields, "extensionId"));
                 String query = required(fields, "query");
+                int page = 1;
+                String pageValue = fields.get("page");
+                if (pageValue != null && !pageValue.trim().isEmpty()) {
+                    try {
+                        page = Integer.parseInt(pageValue);
+                    } catch (NumberFormatException invalidPage) {
+                        throw new IllegalArgumentException("Search page must be a positive integer.");
+                    }
+                    if (page < 1) throw new IllegalArgumentException("Search page must be a positive integer.");
+                }
                 List<String> titles;
                 if (item.fixtureExtension != null) {
                     titles = item.fixtureExtension.search(query);
@@ -70,7 +80,7 @@ public final class ExtensionHost {
                             );
                         }
                     }
-                    titles = searchMihonSource(item.mihonSourceInstances.get(sourceIndex), query);
+                    titles = searchMihonSource(item.mihonSourceInstances.get(sourceIndex), query, page);
                 }
                 StringBuilder result = new StringBuilder("{\"ok\":true,\"items\":[");
                 for (int i = 0; i < titles.size(); i++) {
@@ -90,7 +100,7 @@ public final class ExtensionHost {
         }
     }
 
-    private static List<String> searchMihonSource(Object source, String query) throws Exception {
+    private static List<String> searchMihonSource(Object source, String query, int page) throws Exception {
         ClassLoader hostLoader = ExtensionHost.class.getClassLoader();
         final Class<?> sourceApi;
         final Class<?> bridge;
@@ -103,8 +113,8 @@ public final class ExtensionHost {
             );
         }
 
-        Method search = bridge.getMethod("searchTitles", sourceApi, String.class);
-        Object result = search.invoke(null, source, query);
+        Method search = bridge.getMethod("searchTitles", sourceApi, String.class, Integer.TYPE);
+        Object result = search.invoke(null, source, query, Integer.valueOf(page));
         if (!(result instanceof List<?>)) {
             throw new IllegalStateException("Mihon coroutine bridge returned an invalid search result.");
         }
