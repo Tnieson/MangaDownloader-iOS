@@ -7,8 +7,8 @@ A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloade
 - Responsive, edge-to-edge SwiftUI interface with Series, Library and Activity sections.
 - MangaDex series and chapter URL loading through the public MangaDex API.
 - Language selection and chapter selection (All / None).
-- Sequential chapter-page downloads to the app's local Documents storage.
-- Offline chapter library and a full-screen, swipe-through reader.
+- Sequential chapter-page downloads to the app's local Documents storage, with temporary API-failure retries and cleanup of incomplete chapters.
+- Offline chapter library with MangaDex cover artwork and a full-screen, swipe-through reader.
 
 ## Current limitations
 
@@ -22,4 +22,4 @@ The interface workflow and feature direction are based on the open-source [elbol
 
 ## Build
 
-The GitHub Actions workflow builds an unsigned device IPA. Sign it with your preferred signing service before installing it on an iPhone or iPad.
+The GitHub Actions workflow is intentionally manual-only so ordinary commits do not consume build minutes. When the source is ready, open **Actions → iOS IPA Build → Run workflow** on `main`. The workflow builds an unsigned device IPA; sign it with your preferred signing service (such as Signulous) before installing it on an iPhone or iPad.
