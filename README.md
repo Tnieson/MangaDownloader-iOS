@@ -10,6 +10,7 @@ A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloade
 - Other HTTP/HTTPS manga website URLs open in an in-app browser with address entry, reload, and swipe navigation. This makes the app useful for browsing sites that do not yet have a native downloader adapter.
 - Language selection, scanlation group filtering, and chapter selection (All / None), with group credits displayed in chapter details and the reader.
 - Sequential MangaDex chapter-page downloads to local Documents storage, with temporary API-failure retries and cleanup of incomplete chapters.
+- Online MangaDex chapter reader that retrieves the chapter page manifest first, then loads page images progressively as the reader displays them; it uses the same full-screen right-to-left page-curl and Duo two-page spread layout without first saving the whole chapter.
 - Offline chapter library with MangaDex cover artwork.
 - Import user-provided ZIP/CBZ manga archives, PDF documents, and individual image pages into the built-in offline reader. ZIP/CBZ pages are sorted naturally and PDF pages are rendered into reader-ready images.
 - Full-screen manga reader using a native UIKit page-curl controller. On wider displays it presents a right-to-left two-page book spread, with the opening page by itself; on narrower displays it uses single-page reading.
