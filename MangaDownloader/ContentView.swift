@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var manga: MangaDexSeries?
     @State private var chapters: [MangaDexChapter] = []
     @State private var selectedChapterIDs = Set<String>()
+    @State private var selectedGroups = Set<String>()
     @State private var selectedLanguage = "en"
     @State private var availableLanguages: [String] = []
     @State private var isLoading = false
@@ -268,26 +269,57 @@ struct ContentView: View {
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
     }
 
+    private var availableGroups: [String] {
+        Array(Set(chapters.flatMap(\.groupNames))).sorted()
+    }
+
+    private var visibleChapters: [MangaDexChapter] {
+        guard !selectedGroups.isEmpty else { return chapters }
+        return chapters.filter { !Set($0.groupNames).isDisjoint(with: selectedGroups) }
+    }
+
     private var chapterPanel: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Chapters").font(.title2.bold())
                     Text("\(selectedChapterIDs.count) selected")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Spacer()
-                Button("All") { selectedChapterIDs = Set(chapters.filter { $0.isDownloadable }.map(\.id)) }
+                Spacer(minLength: 4)
+                Menu {
+                    Button("All groups") {
+                        selectedGroups.removeAll()
+                        selectedChapterIDs = Set(chapters.filter { $0.isDownloadable }.map(\.id))
+                    }
+                    ForEach(availableGroups, id: \.self) { group in
+                        Button {
+                            if selectedGroups.contains(group) {
+                                selectedGroups.remove(group)
+                            } else {
+                                selectedGroups.insert(group)
+                            }
+                            selectedChapterIDs = Set(visibleChapters.filter { $0.isDownloadable }.map(\.id))
+                        } label: {
+                            Label(group, systemImage: selectedGroups.contains(group) ? "checkmark.circle.fill" : "circle")
+                        }
+                    }
+                } label: {
+                    Label(selectedGroups.isEmpty ? "All groups" : "Groups (\(selectedGroups.count))", systemImage: "person.2")
+                        .font(.subheadline.weight(.medium))
+                }
+                .disabled(isDownloading || availableGroups.isEmpty)
+                Button("All") { selectedChapterIDs = Set(visibleChapters.filter { $0.isDownloadable }.map(\.id)) }
                 Button("None") { selectedChapterIDs.removeAll() }
             }
             .buttonStyle(.borderless)
             .disabled(isDownloading)
 
-            if chapters.isEmpty {
-                ContentUnavailableView("No chapters found", systemImage: "text.book.closed", description: Text("Try another language or series URL."))
+            if visibleChapters.isEmpty {
+                ContentUnavailableView("No chapters found", systemImage: "text.book.closed", description: Text("Try another group or language."))
             } else {
                 LazyVStack(spacing: 0) {
-                    ForEach(chapters) { chapter in
+                    ForEach(visibleChapters) { chapter in
                         Button {
                             if selectedChapterIDs.contains(chapter.id) {
                                 selectedChapterIDs.remove(chapter.id)
