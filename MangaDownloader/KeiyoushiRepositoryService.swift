@@ -44,7 +44,6 @@ enum KeiyoushiRepositoryService {
             throw RepositoryError.badResponse
         }
         let root = try ProtoMessage(data: data)
-        let contact = root.message(4)
         let listMessage = root.message(101)
         let extensions = (listMessage?.messages(1) ?? []).compactMap(parseExtension)
         guard !extensions.isEmpty else { throw RepositoryError.emptyIndex }
