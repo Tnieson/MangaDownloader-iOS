@@ -69,12 +69,12 @@ struct ContentView: View {
         }
         .fileImporter(
             isPresented: $isImportingFiles,
-            allowedContentTypes: [.zip, .pdf, .image, .item],
+            allowedContentTypes: [.zip, .archive, .pdf, .image, .item],
             allowsMultipleSelection: true
         ) { result in
             handleImportedFiles(result)
         }
-        .alert("Unable to load manga", isPresented: Binding(
+        .alert("Unable to complete action", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
