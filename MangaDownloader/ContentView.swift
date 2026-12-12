@@ -1212,7 +1212,7 @@ private struct MangaWebView: UIViewRepresentable {
 
 private struct BookSpread {
     let leftPage: URL?
-    let rightPage: URL
+    let rightPage: URL?
 }
 
 private struct MangaReaderView: View {
@@ -1221,6 +1221,10 @@ private struct MangaReaderView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var currentPage = 0
+    @State private var showingReadingSettings = false
+    @AppStorage("reader.direction") private var readingDirection = "ltr"
+    @AppStorage("reader.layout") private var pageLayout = "auto"
+    @AppStorage("reader.separateFirstPage") private var separateFirstPage = true
 
     private var pageURLs: [URL] {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -1239,13 +1243,24 @@ private struct MangaReaderView: View {
         GeometryReader { geometry in
             // Use the shape of the available window: Duo is regular in both size classes
             // when unfolded, but portrait reading remains a single full-screen page.
-            let wide = horizontalSizeClass == .regular && verticalSizeClass == .regular && geometry.size.width > geometry.size.height
+            let naturallyWide = horizontalSizeClass == .regular && verticalSizeClass == .regular && geometry.size.width > geometry.size.height
+            let wide = pageLayout == "double" || (pageLayout == "auto" && naturallyWide)
             let spreads = makeSpreads(pages: pageURLs, wide: wide)
             ZStack {
                 Color.black.ignoresSafeArea()
-                if !spreads.isEmpty {
-                    BookPageCurlView(spreads: spreads, wide: wide, currentPage: $currentPage)
-                        .id("\(wide)-\(readingDirection)-\(separateFirstPage)")
+                if pageLayout == "vertical" && !pageURLs.isEmpty {
+                    ScrollView(.vertical) {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(pageURLs.enumerated()), id: \.offset) { _, url in
+                                BookSpreadView(spread: BookSpread(leftPage: nil, rightPage: url), wide: false)
+                                    .frame(height: geometry.size.height)
+                            }
+                        }
+                    }
+                    .ignoresSafeArea()
+                } else if !spreads.isEmpty {
+                    BookPageCurlView(spreads: spreads, wide: wide, readingDirection: readingDirection, currentPage: $currentPage)
+                        .id("\(wide)-\(readingDirection)-\(separateFirstPage)-\(pageLayout)")
                         .ignoresSafeArea()
                 } else {
                     ContentUnavailableView("No readable pages", systemImage: "book.closed", description: Text("This chapter does not contain any pages."))
@@ -1260,6 +1275,11 @@ private struct MangaReaderView: View {
                         Text(record.chapterTitle).font(.caption.weight(.semibold)).lineLimit(1)
                             .padding(.horizontal, 12).padding(.vertical, 9)
                             .background(.ultraThinMaterial, in: Capsule())
+                        Button { showingReadingSettings = true } label: {
+                            Image(systemName: "textformat.size").font(.headline).frame(width: 40, height: 40)
+                        }
+                        .background(.ultraThinMaterial, in: Circle())
+                        .accessibilityLabel("Reading settings")
                     }
                     Spacer(minLength: 12)
                     readerFooter(seriesTitle: record.seriesTitle, spreads: spreads, wide: wide)
@@ -1276,6 +1296,11 @@ private struct MangaReaderView: View {
         .background(Color.black)
         .preferredColorScheme(.dark)
         .statusBarHidden(true)
+        .sheet(isPresented: $showingReadingSettings) {
+            ReaderPreferencesView()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
     }
 
     private func readerFooter(seriesTitle: String, spreads: [BookSpread], wide: Bool) -> some View {
@@ -1313,11 +1338,18 @@ private struct MangaReaderView: View {
         if !wide {
             return pages.map { BookSpread(leftPage: nil, rightPage: $0) }
         }
-        var result = [BookSpread(leftPage: nil, rightPage: pages[0])]
-        var index = 1
+        var result: [BookSpread] = []
+        var index = 0
+        if separateFirstPage {
+            let coverOnLeft = readingDirection == "ltr"
+            result.append(BookSpread(leftPage: coverOnLeft ? pages[0] : nil, rightPage: coverOnLeft ? nil : pages[0]))
+            index = 1
+        }
         while index < pages.count {
-            let right = pages[index]
-            let left = index + 1 < pages.count ? pages[index + 1] : nil
+            let first = pages[index]
+            let second = index + 1 < pages.count ? pages[index + 1] : nil
+            let left = readingDirection == "rtl" ? second : first
+            let right = readingDirection == "rtl" ? first : second
             result.append(BookSpread(leftPage: left, rightPage: right))
             index += 2
         }
@@ -1346,9 +1378,19 @@ private struct OnlineMangaReaderView: View {
             let spreads = makeSpreads(pages: pageURLs, wide: wide)
             ZStack {
                 Color.black.ignoresSafeArea()
-                if !spreads.isEmpty {
-                    BookPageCurlView(spreads: spreads, wide: wide, currentPage: $currentPage)
-                        .id(wide)
+                if pageLayout == "vertical" && !pageURLs.isEmpty {
+                    ScrollView(.vertical) {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(pageURLs.enumerated()), id: \.offset) { _, url in
+                                BookSpreadView(spread: BookSpread(leftPage: nil, rightPage: url), wide: false)
+                                    .frame(height: geometry.size.height)
+                            }
+                        }
+                    }
+                    .ignoresSafeArea()
+                } else if !spreads.isEmpty {
+                    BookPageCurlView(spreads: spreads, wide: wide, readingDirection: readingDirection, currentPage: $currentPage)
+                        .id("\(wide)-\(readingDirection)-\(separateFirstPage)-\(pageLayout)")
                         .ignoresSafeArea()
                 } else if isLoading {
                     VStack(spacing: 14) {
