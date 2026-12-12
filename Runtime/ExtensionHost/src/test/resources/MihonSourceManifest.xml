@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="fixture.mihon.source"
+    android:versionCode="1"
+    android:versionName="1.0.0">
+    <uses-feature android:name="tachiyomi.extension" />
+    <application android:label="Mihon ABI Source Fixture">
+        <meta-data android:name="tachiyomix.name" android:value="Mihon ABI Source Fixture" />
+        <meta-data android:name="tachiyomi.extension.class" android:value="fixture.RealMihonSource" />
+        <meta-data android:name="tachiyomix.extensionLib" android:value="1.6" />
+    </application>
+</manifest>
