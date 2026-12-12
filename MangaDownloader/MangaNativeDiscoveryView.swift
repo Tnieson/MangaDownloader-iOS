@@ -43,7 +43,7 @@ struct MangaNativeDiscoveryView: View {
 
     private var discoverySources: [NyoraAvailableSource] {
         var seen = Set<String>()
-        return (preferredSources + bridgedRepositorySources.map(\\.source)).filter { seen.insert($0.id).inserted }
+        return (preferredSources + bridgedRepositorySources.map(\.source)).filter { seen.insert($0.id).inserted }
     }
 
     private func normalizedSourceName(_ value: String) -> String {
@@ -224,7 +224,7 @@ struct MangaNativeDiscoveryView: View {
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("All preferred sources").font(.body.weight(.semibold))
+                                Text("All enabled native sources").font(.body.weight(.semibold))
                                 Text(preferredSources.map(\.name).joined(separator: ", "))
                                     .font(.caption).foregroundStyle(.secondary)
                                     .lineLimit(2)
@@ -237,7 +237,7 @@ struct MangaNativeDiscoveryView: View {
                     }
                 }
                 Section("Enabled repository providers") {
-                    ForEach(bridgedRepositorySources, id: \\.provider.id) { item in
+                    ForEach(bridgedRepositorySources, id: \.provider.id) { item in
                         Button {
                             selectedSourceID = item.source.id
                             showingSourcePicker = false
@@ -464,7 +464,7 @@ struct MangaNativeDiscoveryView: View {
         do {
             sources = try await NyoraHelperService.shared.sourceCatalog()
             if let repoURL = URL(string: repositoryURL), repoURL.scheme == "https", !enabledSourcesStorage.isEmpty {
-                repositoryProviders = try await KeiyoushiRepositoryService.fetchIndex(from: repoURL).extensions.flatMap(\\.sources)
+                repositoryProviders = (try? await KeiyoushiRepositoryService.fetchIndex(from: repoURL).extensions.flatMap(\.sources)) ?? []
             } else {
                 repositoryProviders = []
             }
