@@ -550,8 +550,9 @@ private struct MangaDexService {
         if let index = parts.firstIndex(of: "title"), parts.indices.contains(index + 1) {
             mangaID = parts[index + 1]
         } else if let index = parts.firstIndex(of: "chapter"), parts.indices.contains(index + 1) {
-            targetChapterID = parts[index + 1]
-            let chapter: ChapterLookup = try await get("/chapter/\(targetChapterID!)")
+            let chapterID = parts[index + 1]
+            targetChapterID = chapterID
+            let chapter: ChapterLookup = try await get("/chapter/\(chapterID)")
             mangaID = chapter.data.relationships.first(where: { $0.type == "manga" })?.id
         }
         guard let id = mangaID, UUID(uuidString: id) != nil else { throw MangaAppError.invalidURL }
