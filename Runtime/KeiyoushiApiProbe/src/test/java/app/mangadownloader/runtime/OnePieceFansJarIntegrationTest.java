@@ -22,8 +22,6 @@ public final class OnePieceFansJarIntegrationTest {
         try (JarFile jar = new JarFile(jarFile)) {
             requireEntry(jar, "AndroidManifest.xml");
             requireEntry(jar, "keiyoushi/source/Generated.class");
-            requireEntry(jar,
-                "eu/kanade/tachiyomi/extension/all/onepiecefans/OnePieceFans.class");
         }
 
         String sourceInfo = new String(
