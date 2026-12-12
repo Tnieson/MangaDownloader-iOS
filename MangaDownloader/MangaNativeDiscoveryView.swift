@@ -237,6 +237,13 @@ struct MangaNativeDiscoveryView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if isLoadingDetails {
                 ProgressView("Loading chapters…").frame(maxWidth: .infinity).padding()
             } else if chapters.isEmpty {
@@ -286,7 +293,10 @@ struct MangaNativeDiscoveryView: View {
         do {
             sources = try await NyoraHelperService.shared.sourceCatalog()
             if selectedSourceID.isEmpty {
-                selectedSourceID = sources.first(where: { $0.id == "data:mangafire" })?.id ?? sources.first?.id ?? ""
+                selectedSourceID = sources.first(where: { $0.id == "data:mangafire" })?.id
+                    ?? sources.first(where: { $0.name.localizedCaseInsensitiveContains("MangaPill") })?.id
+                    ?? sources.first(where: { $0.name.localizedCaseInsensitiveContains("Weeb Central") })?.id
+                    ?? sources.first?.id ?? ""
             }
             isLoadingSources = false
             if !selectedSourceID.isEmpty {
