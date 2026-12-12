@@ -76,10 +76,10 @@ if ! grep -q 'class Generated' "$GENERATED_SOURCE"; then
   exit 5
 fi
 
-GENERATED_CLASS="$(find "$MODULE/build/tmp/kotlin-classes" -type f -path '*/release/keiyoushi/source/Generated.class' -print -quit)"
+GENERATED_CLASS="$(find "$MODULE/build" -type f -path '*/keiyoushi/source/Generated.class' -print -quit)"
 if [[ -z "$GENERATED_CLASS" ]]; then
   echo "Kotlin compiler did not emit keiyoushi.source.Generated.class." >&2
-  find "$MODULE/build/tmp/kotlin-classes" -type f | sort | grep -E 'Generated|RuntimeProbe' >&2 || true
+  find "$MODULE/build" -type f | sort | grep -E 'Generated|RuntimeProbe' >&2 || true
   exit 6
 fi
 
