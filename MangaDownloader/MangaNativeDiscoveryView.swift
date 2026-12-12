@@ -254,7 +254,7 @@ struct MangaNativeDiscoveryView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(item.provider.name).foregroundStyle(.primary)
-                                    Text("Keiyoushi · native connector available")
+                                    Text("Matched native connector available")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
