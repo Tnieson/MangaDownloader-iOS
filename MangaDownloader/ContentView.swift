@@ -1136,6 +1136,95 @@ private struct MangaReaderView: View {
     }
 }
 
+private struct OnlineReaderRequest: Identifiable {
+    let series: MangaDexSeries
+    let chapter: MangaDexChapter
+    var id: String { chapter.id }
+}
+
+private struct OnlineMangaReaderView: View {
+    let request: OnlineReaderRequest
+    @Environment(\.dismiss) private var dismiss
+    @State private var pageURLs: [URL] = []
+    @State private var currentPage = 0
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+
+    var body: some View {
+        GeometryReader { geometry in
+            let wide = geometry.size.width >= 620
+            let spreads = makeSpreads(pages: pageURLs, wide: wide)
+            ZStack {
+                Color.black.ignoresSafeArea()
+                if !spreads.isEmpty {
+                    BookPageCurlView(spreads: spreads, wide: wide, currentPage: $currentPage)
+                        .id(wide)
+                        .ignoresSafeArea()
+                } else if isLoading {
+                    VStack(spacing: 14) {
+                        ProgressView().tint(.white)
+                        Text("Preparing chapter…").foregroundStyle(.white)
+                    }
+                } else {
+                    ContentUnavailableView("Unable to load chapter", systemImage: "wifi.exclamationmark", description: Text(errorMessage ?? "Please try again."))
+                        .foregroundStyle(.white)
+                }
+                VStack {
+                    HStack {
+                        Button("Close") { dismiss() }
+                            .font(.headline)
+                            .padding(.horizontal, 14).padding(.vertical, 9)
+                            .background(.ultraThinMaterial, in: Capsule())
+                        Spacer()
+                        Text(request.chapter.displayTitle)
+                            .font(.caption.weight(.semibold)).lineLimit(1)
+                            .padding(.horizontal, 12).padding(.vertical, 9)
+                            .background(.ultraThinMaterial, in: Capsule())
+                    }
+                    .padding(.horizontal, 14).padding(.top, 8)
+                    Spacer()
+                    HStack {
+                        Text(request.series.title).lineLimit(1)
+                        Spacer()
+                        Text(spreads.isEmpty ? "—" : "\(min(currentPage + 1, spreads.count))/\(spreads.count)")
+                    }
+                    .font(.caption).foregroundStyle(.white.opacity(0.8))
+                    .padding(.horizontal, 16).padding(.bottom, 8)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Color.black)
+        .preferredColorScheme(.dark)
+        .statusBarHidden(true)
+        .task { await loadPages() }
+    }
+
+    private func loadPages() async {
+        do {
+            pageURLs = try await MangaDexService().pageURLs(for: request.chapter)
+            if pageURLs.isEmpty { errorMessage = "This chapter has no readable pages." }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isLoading = false
+    }
+
+    private func makeSpreads(pages: [URL], wide: Bool) -> [BookSpread] {
+        guard !pages.isEmpty else { return [] }
+        if !wide { return pages.map { BookSpread(leftPage: nil, rightPage: $0) } }
+        var result = [BookSpread(leftPage: nil, rightPage: pages[0])]
+        var index = 1
+        while index < pages.count {
+            let right = pages[index]
+            let left = index + 1 < pages.count ? pages[index + 1] : nil
+            result.append(BookSpread(leftPage: left, rightPage: right))
+            index += 2
+        }
+        return result
+    }
+}
+
 private struct BookSpreadView: View {
     let spread: BookSpread
     let wide: Bool
@@ -1161,12 +1250,27 @@ private struct BookSpreadView: View {
 
     @ViewBuilder
     private func page(_ url: URL?) -> some View {
-        if let url, let image = UIImage(contentsOfFile: url.path) {
+        if let url, url.isFileURL, let image = UIImage(contentsOfFile: url.path) {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.black)
+        } else if let url {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().scaledToFit()
+                case .failure:
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.white.opacity(0.7))
+                case .empty:
+                    ProgressView().tint(.white)
+                @unknown default:
+                    ProgressView().tint(.white)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.black)
         } else {
             Color.black
         }
