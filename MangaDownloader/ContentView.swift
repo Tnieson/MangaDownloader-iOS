@@ -28,6 +28,10 @@ struct ContentView: View {
             .background(Color(uiColor: .systemBackground))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        // Let the app surface reach the physical left and right display edges.
+        // Keep the top and bottom content safe from system status/navigation areas.
+        .ignoresSafeArea(.container, edges: .horizontal)
+        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         .alert("Downloader setup", isPresented: $showEngineNotice) {
             Button("OK", role: .cancel) { }
         } message: {
@@ -108,11 +112,14 @@ struct ContentView: View {
                     )
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 28)
-            .frame(maxWidth: 900, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .top)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 24)
+            // Use the full available width instead of constraining the interface
+            // to a desktop-style centered column.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: .systemBackground))
     }
 
     private var downloadPanel: some View {
@@ -150,11 +157,12 @@ struct ContentView: View {
 
             Label("Designed for your iPhone Duo", systemImage: "rectangle.split.2x1")
                 .font(.headline)
-            Text("The layout expands to use the available screen in landscape and portrait, with a full-width reading area and no desktop-style side margins on compact screens.")
+            Text("The layout expands to use the available screen in landscape and portrait, with edge-to-edge backgrounds and a full-width content area.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22))
     }
 
