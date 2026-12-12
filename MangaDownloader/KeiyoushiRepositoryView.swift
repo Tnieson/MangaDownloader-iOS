@@ -105,9 +105,15 @@ struct KeiyoushiRepositoryView: View {
                                     }
                                     Text("Package: \(item.packageName)")
                                         .font(.caption2.monospaced()).foregroundStyle(.tertiary)
-                                    Text("Provider selection is saved. Its Android extension still needs an iOS-compatible runtime or a native adapter before it can fetch chapters.")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                        .padding(.top, 4)
+                                    if item.sources.contains(where: { $0.name.localizedCaseInsensitiveCompare("One Piece Fans") == .orderedSame }) {
+                                        Text("One Piece Fans has a native iOS connector for its English and Spanish catalogues. The Android package itself is not executed.")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                            .padding(.top, 4)
+                                    } else {
+                                        Text("Provider selection is saved. Its Android extension still needs an iOS-compatible runtime or a native adapter before it can fetch chapters.")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                            .padding(.top, 4)
+                                    }
                                 } label: {
                                     HStack(spacing: 10) {
                                         AsyncImage(url: item.iconURL) { image in
