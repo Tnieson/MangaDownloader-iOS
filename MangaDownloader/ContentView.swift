@@ -1565,6 +1565,7 @@ private final class SpreadHostingController: UIHostingController<BookSpreadView>
 private struct BookPageCurlView: UIViewControllerRepresentable {
     let spreads: [BookSpread]
     let wide: Bool
+    let readingDirection: String
     @Binding var currentPage: Int
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -1592,7 +1593,9 @@ private struct BookPageCurlView: UIViewControllerRepresentable {
         guard !spreads.isEmpty else { return }
         let target = min(max(currentPage, 0), spreads.count - 1)
         guard target != context.coordinator.displayedIndex else { return }
-        let direction: UIPageViewController.NavigationDirection = target > context.coordinator.displayedIndex ? .reverse : .forward
+        let movingForward = target > context.coordinator.displayedIndex
+        let useForwardTransition = readingDirection == "rtl" ? !movingForward : movingForward
+        let direction: UIPageViewController.NavigationDirection = useForwardTransition ? .forward : .reverse
         let page = context.coordinator.makeController(index: target)
         controller.setViewControllers([page], direction: direction, animated: false)
         context.coordinator.displayedIndex = target
@@ -1611,12 +1614,22 @@ private struct BookPageCurlView: UIViewControllerRepresentable {
         }
 
         func pageViewController(_ pageViewController: UIPageViewController, viewControllerBefore viewController: UIViewController) -> UIViewController? {
-            guard let page = viewController as? SpreadHostingController, page.spreadIndex > 0 else { return nil }
+            guard let page = viewController as? SpreadHostingController else { return nil }
+            if parent.readingDirection == "rtl" {
+                guard page.spreadIndex + 1 < parent.spreads.count else { return nil }
+                return makeController(index: page.spreadIndex + 1)
+            }
+            guard page.spreadIndex > 0 else { return nil }
             return makeController(index: page.spreadIndex - 1)
         }
 
         func pageViewController(_ pageViewController: UIPageViewController, viewControllerAfter viewController: UIViewController) -> UIViewController? {
-            guard let page = viewController as? SpreadHostingController, page.spreadIndex + 1 < parent.spreads.count else { return nil }
+            guard let page = viewController as? SpreadHostingController else { return nil }
+            if parent.readingDirection == "rtl" {
+                guard page.spreadIndex > 0 else { return nil }
+                return makeController(index: page.spreadIndex - 1)
+            }
+            guard page.spreadIndex + 1 < parent.spreads.count else { return nil }
             return makeController(index: page.spreadIndex + 1)
         }
 
