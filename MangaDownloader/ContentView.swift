@@ -51,7 +51,7 @@ struct ContentView: View {
         .fullScreenCover(item: $readerRecord) { record in
             MangaReaderView(record: record)
         }
-        .sheet(item: $webSource) { source in
+        .fullScreenCover(item: $webSource) { source in
             InAppMangaBrowser(source: source)
         }
         .alert("Unable to load manga", isPresented: Binding(
@@ -326,7 +326,10 @@ struct ContentView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(visibleChapters) { chapter in
                         Button {
-                            if selectedChapterIDs.contains(chapter.id) {
+                            if let external = chapter.externalURL, let url = URL(string: external) {
+                                webSource = WebSource(url: url)
+                                activity.insert("Opened external chapter: \(chapter.displayTitle)", at: 0)
+                            } else if selectedChapterIDs.contains(chapter.id) {
                                 selectedChapterIDs.remove(chapter.id)
                             } else {
                                 selectedChapterIDs.insert(chapter.id)
@@ -351,7 +354,7 @@ struct ContentView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .disabled(isDownloading || !chapter.isDownloadable)
+                        .disabled(isDownloading || (!chapter.isDownloadable && chapter.externalURL == nil))
                         if chapter.id != visibleChapters.last?.id { Divider() }
                     }
                 }
