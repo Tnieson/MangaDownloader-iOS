@@ -157,79 +157,40 @@ struct ContentView: View {
     }
 
     private var seriesScreen: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if let manga {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .top, spacing: 18) {
-                            seriesDetails(manga)
-                                .frame(minWidth: 260, maxWidth: 340, alignment: .top)
-                            chapterPanel
-                                .frame(minWidth: 420, maxWidth: .infinity, alignment: .top)
-                        }
-                        VStack(alignment: .leading, spacing: 20) {
-                            seriesDetails(manga)
-                            chapterPanel
-                        }
-                    }
-                } else {
-                    HStack(alignment: .center) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Discover").font(.system(.largeTitle, design: .default).weight(.black))
-                            Text("Find your next favorite manga")
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button { selectedTab = 3 } label: {
-                            Image(systemName: "slider.horizontal.3")
-                                .font(.title3.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 42, height: 42)
-                                .background(Color(uiColor: .secondarySystemBackground), in: Circle())
-                        }
-                        .accessibilityLabel("Manage sources")
-                    }
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack(spacing: 12) {
-                            Image(systemName: "books.vertical.fill")
-                                .font(.title2)
-                                .foregroundStyle(Color.accentColor)
-                                .frame(width: 46, height: 46)
-                                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Native reader sources are being rebuilt")
-                                    .font(.headline)
-                                Text("Discover will show manga that opens directly in the built-in page-turn reader. Website-only shortcuts are kept out of this screen.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
+        Group {
+            if let manga {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .top, spacing: 18) {
+                                seriesDetails(manga)
+                                    .frame(minWidth: 260, maxWidth: 340, alignment: .top)
+                                chapterPanel
+                                    .frame(minWidth: 420, maxWidth: .infinity, alignment: .top)
+                            }
+                            VStack(alignment: .leading, spacing: 20) {
+                                seriesDetails(manga)
+                                chapterPanel
                             }
                         }
-                        HStack(spacing: 10) {
-                            Button { isImportingFiles = true } label: {
-                                Label("Import manga", systemImage: "square.and.arrow.down")
-                                    .frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            Button { selectedTab = 3 } label: {
-                                Label("Sources", systemImage: "slider.horizontal.3")
-                                    .frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.bordered)
-                        }
                     }
-                    .padding(16)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 18)
+                    .padding(.bottom, 28)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
                 }
+                .background(Color(uiColor: .systemBackground))
+            } else {
+                MangaNativeDiscoveryView(
+                    onRead: { onlineReader = $0 },
+                    onManageSources: { selectedTab = 3 },
+                    onImport: { isImportingFiles = true }
+                )
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 18)
-            .padding(.bottom, 28)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color(uiColor: .systemBackground))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+
     private var favoriteSeries: Set<String> {
         Set(favoriteSeriesIDs.split(separator: "|").map(String.init))
     }
