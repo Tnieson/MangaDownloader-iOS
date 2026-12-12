@@ -2,9 +2,10 @@ import Foundation
 import UIKit
 import PDFKit
 import ZIPFoundation
+import Unrar
 
-/// Imports user-owned manga archives and documents into the same page-image
-/// format used by the offline reader.
+/// Imports user-provided manga archives and documents into reader-ready pages.
+/// EPUB support targets fixed-layout/image-based manga publications.
 enum MangaImportService {
     static func importFile(from sourceURL: URL) throws -> LocalChapterRecord {
         let hasAccess = sourceURL.startAccessingSecurityScopedResource()
@@ -22,22 +23,29 @@ enum MangaImportService {
         let ext = sourceURL.pathExtension.lowercased()
         var pages: [String] = []
         do {
-            if ext == "zip" || ext == "cbz" {
-                pages = try importArchive(sourceURL, into: root)
-            } else if ext == "pdf" {
+            switch ext {
+            case "zip", "cbz":
+                pages = try importZIP(sourceURL, into: root)
+            case "cbr", "rar":
+                pages = try importRAR(sourceURL, into: root)
+            case "epub":
+                pages = try importEPUB(sourceURL, into: root)
+            case "pdf":
                 pages = try importPDF(sourceURL, into: root)
-            } else if isImage(ext) {
-                let name = "001-" + safeFilename(sourceURL.lastPathComponent)
-                try fileManager.copyItem(at: sourceURL, to: root.appendingPathComponent(name))
-                pages = [name]
-            } else {
-                throw ImportError.unsupportedFormat
+            default:
+                if isImage(ext) {
+                    let name = "0001-" + safeFilename(sourceURL.lastPathComponent)
+                    try fileManager.copyItem(at: sourceURL, to: root.appendingPathComponent(name))
+                    pages = [name]
+                } else {
+                    throw ImportError.unsupportedFormat
+                }
             }
             guard !pages.isEmpty else { throw ImportError.noReadablePages }
             return LocalChapterRecord(
                 id: id,
                 seriesTitle: title,
-                chapterTitle: "Imported · \\(ext.uppercased())",
+                chapterTitle: "Imported · \(ext.uppercased())",
                 folderName: id,
                 pageFiles: pages,
                 coverURL: nil,
@@ -49,17 +57,100 @@ enum MangaImportService {
         }
     }
 
-    private static func importArchive(_ url: URL, into folder: URL) throws -> [String] {
-        guard let archive = Archive(url: url, accessMode: .read) else { throw ImportError.invalidArchive }
-        let entries = archive.filter { entry in
-            entry.type == .file && isImage(URL(fileURLWithPath: entry.path).pathExtension.lowercased())
-        }.sorted { naturalLess($0.path, $1.path) }
+    private static func importZIP(_ url: URL, into folder: URL) throws -> [String] {
+        guard let archive = ZIPFoundation.Archive(url: url, accessMode: .read) else {
+            throw ImportError.invalidArchive
+        }
+        let entries = archive.filter { $0.type == .file && isImage(URL(fileURLWithPath: $0.path).pathExtension.lowercased()) }
+            .sorted { naturalLess($0.path, $1.path) }
         var names: [String] = []
         for (index, entry) in entries.enumerated() {
             let ext = URL(fileURLWithPath: entry.path).pathExtension.lowercased()
             let filename = String(format: "%04d", index + 1) + "." + ext
-            let destination = folder.appendingPathComponent(filename)
-            _ = try archive.extract(entry, to: destination)
+            try archive.extract(entry, to: folder.appendingPathComponent(filename))
+            names.append(filename)
+        }
+        return names
+    }
+
+    private static func importRAR(_ url: URL, into folder: URL) throws -> [String] {
+        let archive: Unrar.Archive
+        do { archive = try Unrar.Archive(fileURL: url) }
+        catch { throw ImportError.invalidArchive }
+        let entries = try archive.entries()
+            .filter { !$0.directory && isImage(URL(fileURLWithPath: $0.fileName).pathExtension.lowercased()) }
+            .sorted { naturalLess($0.fileName, $1.fileName) }
+        var names: [String] = []
+        for (index, entry) in entries.enumerated() {
+            let ext = URL(fileURLWithPath: entry.fileName).pathExtension.lowercased()
+            let filename = String(format: "%04d", index + 1) + "." + ext
+            let data = try archive.extract(entry)
+            guard !data.isEmpty else { continue }
+            try data.write(to: folder.appendingPathComponent(filename), options: .atomic)
+            names.append(filename)
+        }
+        return names
+    }
+
+    private static func importEPUB(_ url: URL, into folder: URL) throws -> [String] {
+        guard let archive = ZIPFoundation.Archive(url: url, accessMode: .read) else {
+            throw ImportError.invalidEPUB
+        }
+        guard let containerEntry = archive["META-INF/container.xml"] else { throw ImportError.invalidEPUB }
+        let containerURL = folder.appendingPathComponent("container.xml")
+        try archive.extract(containerEntry, to: containerURL)
+        let containerData = try Data(contentsOf: containerURL)
+        try? FileManager.default.removeItem(at: containerURL)
+        let containerParser = EPUBContainerParser()
+        guard XMLParser(data: containerData).parse(),
+              let packagePath = containerParser.packagePath else { throw ImportError.invalidEPUB }
+
+        guard let packageEntry = archive[packagePath] else { throw ImportError.invalidEPUB }
+        let packageURL = folder.appendingPathComponent("package.opf")
+        try archive.extract(packageEntry, to: packageURL)
+        let packageData = try Data(contentsOf: packageURL)
+        try? FileManager.default.removeItem(at: packageURL)
+        let packageParser = EPUBPackageParser()
+        let parser = XMLParser(data: packageData)
+        parser.delegate = packageParser
+        guard parser.parse(), !packageParser.spineIDs.isEmpty else { throw ImportError.invalidEPUB }
+
+        let packageDirectory = (packagePath as NSString).deletingLastPathComponent
+        var orderedImagePaths: [String] = []
+        for id in packageParser.spineIDs {
+            guard let item = packageParser.manifest[id] else { continue }
+            let resourcePath = normalizedArchivePath(base: packageDirectory, relative: item.href)
+            if isImage(item.mediaType) || isImage(URL(fileURLWithPath: resourcePath).pathExtension.lowercased()) {
+                orderedImagePaths.append(resourcePath)
+            } else if item.mediaType.contains("html") || item.href.lowercased().hasSuffix(".xhtml") || item.href.lowercased().hasSuffix(".html") {
+                guard let entry = archive[resourcePath] else { continue }
+                let tempURL = folder.appendingPathComponent("epub-page-temp.xhtml")
+                try archive.extract(entry, to: tempURL)
+                let xhtml = try Data(contentsOf: tempURL)
+                try? FileManager.default.removeItem(at: tempURL)
+                let imageParser = EPUBImageReferenceParser()
+                let xhtmlParser = XMLParser(data: xhtml)
+                xhtmlParser.delegate = imageParser
+                _ = xhtmlParser.parse()
+                let pageDirectory = (resourcePath as NSString).deletingLastPathComponent
+                for href in imageParser.references {
+                    let resolved = normalizedArchivePath(base: pageDirectory, relative: href)
+                    if isImage(URL(fileURLWithPath: resolved).pathExtension.lowercased()) {
+                        orderedImagePaths.append(resolved)
+                    }
+                }
+            }
+        }
+
+        var uniquePaths: [String] = []
+        var seen = Set<String>()
+        for path in orderedImagePaths where seen.insert(path).inserted { uniquePaths.append(path) }
+        var names: [String] = []
+        for path in uniquePaths {
+            guard let entry = archive[path] else { continue }
+            let ext = URL(fileURLWithPath: path).pathExtension.lowercased()
+            let filename = String(format: "%04d", names.count + 1) + "." + ext
+            try archive.extract(entry, to: folder.appendingPathComponent(filename))
             names.append(filename)
         }
         return names
@@ -82,7 +173,23 @@ enum MangaImportService {
     }
 
     private static func isImage(_ ext: String) -> Bool {
-        ["jpg", "jpeg", "png", "webp", "gif", "heic", "tif", "tiff", "bmp"].contains(ext)
+        ["jpg", "jpeg", "png", "webp", "gif", "heic", "tif", "tiff", "bmp"].contains(ext.lowercased())
+    }
+
+    private static func isImage(_ mediaType: String) -> Bool {
+        mediaType.lowercased().hasPrefix("image/")
+    }
+
+    private static func normalizedArchivePath(base: String, relative: String) -> String {
+        let decoded = relative.removingPercentEncoding ?? relative
+        var parts: [String] = []
+        let combined = decoded.hasPrefix("/") ? decoded : (base.isEmpty || base == "." ? decoded : base + "/" + decoded)
+        for part in combined.split(separator: "/") {
+            if part == "." { continue }
+            if part == ".." { if !parts.isEmpty { parts.removeLast() }; continue }
+            parts.append(String(part))
+        }
+        return parts.joined(separator: "/")
     }
 
     private static func safeFilename(_ value: String) -> String {
@@ -94,14 +201,54 @@ enum MangaImportService {
     }
 
     private enum ImportError: LocalizedError {
-        case unsupportedFormat, invalidArchive, invalidPDF, noReadablePages
+        case unsupportedFormat, invalidArchive, invalidPDF, invalidEPUB, noReadablePages
         var errorDescription: String? {
             switch self {
-            case .unsupportedFormat: return "This file type isn't supported yet. Import a ZIP/CBZ archive, PDF, or image file."
-            case .invalidArchive: return "The ZIP/CBZ archive couldn't be opened."
+            case .unsupportedFormat: return "This file type isn't supported. Import ZIP, CBZ, CBR, RAR, image, PDF, or image-based EPUB files."
+            case .invalidArchive: return "The ZIP/CBZ/CBR/RAR archive couldn't be opened."
             case .invalidPDF: return "The PDF couldn't be opened or contains no pages."
+            case .invalidEPUB: return "The EPUB package couldn't be read. Image-based manga EPUBs are supported; text-only EPUB books need a dedicated text reader."
             case .noReadablePages: return "No readable manga pages were found in this file."
             }
         }
+    }
+}
+
+private final class EPUBContainerParser: NSObject, XMLParserDelegate {
+    var packagePath: String?
+    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
+        if elementName == "rootfile" { packagePath = attributeDict["full-path"] }
+    }
+}
+
+private final class EPUBPackageParser: NSObject, XMLParserDelegate {
+    struct Item { let href: String; let mediaType: String }
+    var manifest: [String: Item] = [:]
+    var spineIDs: [String] = []
+    private var inSpine = false
+
+    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
+        switch elementName {
+        case "item":
+            if let id = attributeDict["id"], let href = attributeDict["href"] {
+                manifest[id] = Item(href: href, mediaType: attributeDict["media-type"] ?? "")
+            }
+        case "spine": inSpine = true
+        case "itemref":
+            if inSpine, let id = attributeDict["idref"] { spineIDs.append(id) }
+        default: break
+        }
+    }
+
+    func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
+        if elementName == "spine" { inSpine = false }
+    }
+}
+
+private final class EPUBImageReferenceParser: NSObject, XMLParserDelegate {
+    var references: [String] = []
+    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
+        if elementName == "img", let src = attributeDict["src"] { references.append(src) }
+        if elementName == "image", let href = attributeDict["href"] ?? attributeDict["xlink:href"] { references.append(href) }
     }
 }
