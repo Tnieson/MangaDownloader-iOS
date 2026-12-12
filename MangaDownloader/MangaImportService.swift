@@ -71,7 +71,7 @@ enum MangaImportService {
         for index in 0..<document.pageCount {
             guard let page = document.page(at: index) else { continue }
             let bounds = page.bounds(for: .mediaBox)
-            let scale = min(2400 / max(bounds.width, 1), 3200 / max(bounds.height, 1), 3.0)
+            let scale = min(min(2400 / max(bounds.width, 1), 3200 / max(bounds.height, 1)), 3.0)
             let image = page.thumbnail(of: CGSize(width: bounds.width * scale, height: bounds.height * scale), for: .mediaBox)
             guard let data = image.jpegData(compressionQuality: 0.92) else { continue }
             let name = String(format: "%04d.jpg", index + 1)
