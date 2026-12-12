@@ -144,16 +144,34 @@ struct NyoraHelperService: Sendable {
         // lived bearer token before requesting /sources/catalog. Native URLSession
         // does not add Origin to this flow, so provide the public Nyora web origin.
         if cleanPath == "sources/catalog" {
-            request.setValue("https://web.nyora.xyz", forHTTPHeaderField: "Origin")
+            // Match Nyora Web's catalogueFetch contract: the short-lived bearer
+            // ticket is sent on a no-store GET. The browser does not add an Origin
+            // header to cross-origin GET requests, so do not synthesize one here.
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
             let token = try await NyoraAppSession.shared.token(baseURL: baseURL)
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         }
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw NyoraHelperError.invalidResponse }
+        var (data, response) = try await URLSession.shared.data(for: request)
+        guard var http = response as? HTTPURLResponse else { throw NyoraHelperError.invalidResponse }
+        // Nyora Web refreshes the catalogue ticket once if the helper rejects it.
+        if cleanPath == "sources/catalog", http.statusCode == 401 {
+            let token = try await NyoraAppSession.shared.token(baseURL: baseURL, forceRefresh: true)
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            (data, response) = try await URLSession.shared.data(for: request)
+            guard let refreshed = response as? HTTPURLResponse else { throw NyoraHelperError.invalidResponse }
+            http = refreshed
+        }
         guard (200..<300).contains(http.statusCode) else {
             let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            throw NyoraHelperError.server(payload?["error"] as? String ?? "The manga source service returned HTTP \(http.statusCode).")
+            let bodyText = String(data: data.prefix(500), encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let message = payload?["error"] as? String
+                ?? (http.statusCode == 403
+                    ? "The Nyora catalogue request was forbidden (HTTP 403). The helper may be rejecting this request or returning an access challenge."
+                    : "The manga source service returned HTTP \(http.statusCode).")
+            throw NyoraHelperError.server(message + ((bodyText?.isEmpty == false && payload == nil) ? " Response: " + bodyText! : ""))
         }
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw NyoraHelperError.invalidResponse
@@ -242,7 +260,11 @@ private actor NyoraAppSession {
     private var cachedToken: String?
     private var expiresAt: Date?
 
-    func token(baseURL: URL) async throws -> String {
+    func token(baseURL: URL, forceRefresh: Bool = false) async throws -> String {
+        if forceRefresh {
+            cachedToken = nil
+            expiresAt = nil
+        }
         if let cachedToken, let expiresAt, expiresAt.timeIntervalSinceNow > 15 {
             return cachedToken
         }
@@ -251,6 +273,7 @@ private actor NyoraAppSession {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 20
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("https://web.nyora.xyz", forHTTPHeaderField: "Origin")
 
