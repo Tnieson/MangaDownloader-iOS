@@ -14,8 +14,9 @@ class ProbeSource : Source {
 
     override suspend fun getSearchManga(page: Int, query: String, filters: FilterList): MangasPage {
         lastQuery = query
+        lastPage = page
         searchInvocations += 1
-        return MangasPage(listOf(ProbeManga(query)), false)
+        return MangasPage(listOf(ProbeManga(query, page)), false)
     }
 
     override suspend fun getMangaUpdate(
@@ -29,13 +30,14 @@ class ProbeSource : Source {
 
     companion object {
         @JvmField var lastQuery: String = ""
+        @JvmField var lastPage: Int = 0
         @JvmField var searchInvocations: Int = 0
     }
 }
 
-private class ProbeManga(query: String) : SManga {
+private class ProbeManga(query: String, page: Int) : SManga {
     override var url: String = "/probe"
-    override var title: String = "Search result: $query"
+    override var title: String = "Search result page $page: $query"
     override var thumbnail_url: String? = null
     override var artist: String? = null
     override var author: String? = null
