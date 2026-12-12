@@ -122,7 +122,7 @@ enum MangaImportService {
         for id in packageParser.spineIDs {
             guard let item = packageParser.manifest[id] else { continue }
             let resourcePath = normalizedArchivePath(base: packageDirectory, relative: item.href)
-            if isImage(item.mediaType) || isImage(URL(fileURLWithPath: resourcePath).pathExtension.lowercased()) {
+            if isImageMediaType(item.mediaType) || isImage(URL(fileURLWithPath: resourcePath).pathExtension.lowercased()) {
                 orderedImagePaths.append(resourcePath)
             } else if item.mediaType.contains("html") || item.href.lowercased().hasSuffix(".xhtml") || item.href.lowercased().hasSuffix(".html") {
                 guard let entry = archive[resourcePath] else { continue }
@@ -178,7 +178,7 @@ enum MangaImportService {
         ["jpg", "jpeg", "png", "webp", "gif", "heic", "tif", "tiff", "bmp"].contains(ext.lowercased())
     }
 
-    private static func isImage(_ mediaType: String) -> Bool {
+    private static func isImageMediaType(_ mediaType: String) -> Bool {
         mediaType.lowercased().hasPrefix("image/")
     }
 
