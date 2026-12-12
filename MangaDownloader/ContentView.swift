@@ -994,7 +994,7 @@ private struct MangaReaderView: View {
             let spreads = makeSpreads(pages: pageURLs, wide: wide)
             ZStack {
                 Color.black.ignoresSafeArea()
-                BookPageCurlView(spreads: spreads, currentPage: $currentPage)
+                BookPageCurlView(spreads: spreads, wide: wide, currentPage: $currentPage)
                     .ignoresSafeArea()
                 VStack {
                     HStack {
@@ -1086,7 +1086,7 @@ private struct BookSpreadView: View {
     }
 }
 
-private struct SpreadHostingController: UIHostingController<BookSpreadView> {
+private final class SpreadHostingController: UIHostingController<BookSpreadView> {
     let spreadIndex: Int
     init(rootView: BookSpreadView, spreadIndex: Int) {
         self.spreadIndex = spreadIndex
@@ -1098,6 +1098,7 @@ private struct SpreadHostingController: UIHostingController<BookSpreadView> {
 
 private struct BookPageCurlView: UIViewControllerRepresentable {
     let spreads: [BookSpread]
+    let wide: Bool
     @Binding var currentPage: Int
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -1138,8 +1139,7 @@ private struct BookPageCurlView: UIViewControllerRepresentable {
 
         func makeController(index: Int) -> SpreadHostingController {
             let spread = parent.spreads[index]
-            let wide = spread.leftPage != nil
-            let view = BookSpreadView(spread: spread, wide: wide)
+            let view = BookSpreadView(spread: spread, wide: parent.wide)
             return SpreadHostingController(rootView: view, spreadIndex: index)
         }
 
