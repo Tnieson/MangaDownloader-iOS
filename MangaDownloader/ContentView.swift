@@ -9,6 +9,7 @@ struct ContentView: View {
     @StateObject private var library = MangaLibraryStore()
     @StateObject private var sourceStore = MangaSourceStore()
     @State private var mangaURL = ""
+    @AppStorage("manga.favoriteSeriesIDs") private var favoriteSeriesIDs = ""
     @State private var selectedTab = 0
     @State private var manga: MangaDexSeries?
     @State private var chapters: [MangaDexChapter] = []
@@ -282,35 +283,89 @@ struct ContentView: View {
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
     }
 
+    private var favoriteSeries: Set<String> {
+        Set(favoriteSeriesIDs.split(separator: "|").map(String.init))
+    }
+
+    private func toggleFavorite(_ series: MangaDexSeries) {
+        var updated = favoriteSeries
+        if updated.contains(series.id) { updated.remove(series.id) }
+        else { updated.insert(series.id) }
+        favoriteSeriesIDs = updated.sorted().joined(separator: "|")
+    }
+
     private func seriesDetails(_ series: MangaDexSeries) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 14) {
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .bottomLeading) {
                 if let cover = series.coverURL {
                     AsyncImage(url: cover) { image in
                         image.resizable().scaledToFill()
                     } placeholder: {
-                        RoundedRectangle(cornerRadius: 10).fill(Color(uiColor: .tertiarySystemFill))
-                            .overlay(Image(systemName: "book.closed").foregroundStyle(.secondary))
+                        Color(uiColor: .secondarySystemBackground)
                     }
-                    .frame(width: 94, height: 132)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 210)
+                    .clipped()
+                    .overlay(Color.black.opacity(0.48))
                 } else {
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(Color(uiColor: .tertiarySystemFill))
-                        .frame(width: 94, height: 132)
-                        .overlay(Image(systemName: "book.closed").font(.largeTitle).foregroundStyle(.secondary))
+                    Color(uiColor: .secondarySystemBackground).frame(height: 210)
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(series.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
-                    Text("\(chapters.count) available chapters")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    if !series.description.isEmpty {
-                        Text(series.description)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(4)
+                HStack(alignment: .bottom, spacing: 16) {
+                    if let cover = series.coverURL {
+                        AsyncImage(url: cover) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            RoundedRectangle(cornerRadius: 9).fill(Color(uiColor: .tertiarySystemFill))
+                        }
+                        .frame(width: 116, height: 160)
+                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                        .shadow(radius: 8)
+                    } else {
+                        RoundedRectangle(cornerRadius: 9)
+                            .fill(Color(uiColor: .tertiarySystemFill))
+                            .frame(width: 116, height: 160)
+                            .overlay(Image(systemName: "book.closed").font(.largeTitle))
                     }
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text(series.title).font(.title2.bold()).foregroundStyle(.white)
+                            .fixedSize(horizontal: false, vertical: true).lineLimit(4)
+                        Text("\(chapters.count) chapters available")
+                            .font(.subheadline).foregroundStyle(.white.opacity(0.85))
+                        Text("MANGADEX").font(.caption2.weight(.bold)).tracking(1.2)
+                            .foregroundStyle(.white.opacity(0.8))
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(16)
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Button {
+                        manga = nil
+                        chapters = []
+                    } label: {
+                        Label("Discover", systemImage: "chevron.left")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    Spacer()
+                    Button { toggleFavorite(series) } label: {
+                        Label(favoriteSeries.contains(series.id) ? "Following" : "Follow",
+                              systemImage: favoriteSeries.contains(series.id) ? "heart.fill" : "heart")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(favoriteSeries.contains(series.id) ? Color.red : Color.primary)
+                            .padding(.horizontal, 13).padding(.vertical, 9)
+                            .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                if !series.description.isEmpty {
+                    Text(series.description).font(.subheadline).foregroundStyle(.secondary)
+                        .lineLimit(6).fixedSize(horizontal: false, vertical: true)
+                }
+                HStack {
+                    Label("Chapter language", systemImage: "globe")
+                        .font(.subheadline.weight(.medium))
+                    Spacer()
                     Menu {
                         ForEach(availableLanguages, id: \.self) { language in
                             Button(languageName(language)) {
@@ -319,19 +374,20 @@ struct ContentView: View {
                             }
                         }
                     } label: {
-                        Label(languageName(selectedLanguage), systemImage: "globe")
-                            .font(.subheadline.weight(.medium))
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 8)
-                            .background(Color.accentColor.opacity(0.12), in: Capsule())
+                        HStack(spacing: 5) {
+                            Text(languageName(selectedLanguage))
+                            Image(systemName: "chevron.down")
+                        }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.red)
                     }
                     .disabled(isLoading || isDownloading)
                 }
-                Spacer(minLength: 0)
             }
+            .padding(16)
         }
-        .padding(16)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 18))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color(uiColor: .separator).opacity(0.18), lineWidth: 1))
     }
 
     private var availableGroups: [String] {
@@ -348,7 +404,7 @@ struct ContentView: View {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Chapters").font(.title2.bold())
-                    Text("\(selectedChapterIDs.count) selected")
+                    Text("\(visibleChapters.count) available · \(selectedChapterIDs.count) selected")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
@@ -421,10 +477,11 @@ struct ContentView: View {
                                 Button {
                                     onlineReader = OnlineReaderRequest(series: series, chapter: chapter)
                                 } label: {
-                                    Label("Read now", systemImage: "book.pages")
+                                    Label("Read", systemImage: "book.pages")
                                         .font(.caption.weight(.semibold))
                                 }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.borderedProminent)
+                                .tint(.red)
                                 .disabled(isDownloading)
                             }
                             .padding(.bottom, 8)
