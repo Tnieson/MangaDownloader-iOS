@@ -26,7 +26,7 @@ struct ContentView: View {
     @State private var activity: [String] = []
     @State private var errorMessage: String?
     @State private var readerRecord: LocalChapterRecord?
-    @State private var onlineReader: OnlineReaderRequest?
+    @State private var onlineReader: MangaReaderChapter?
     @State private var webSource: WebSource?
     @State private var isImportingFiles = false
     @State private var isProcessingImport = false
@@ -819,8 +819,9 @@ struct ContentView: View {
                 errorMessage = "This chapter has no readable pages."
                 return
             }
-            onlineReader = OnlineReaderRequest(
+            onlineReader = MangaReaderChapter(
                 id: chapter.id,
+                sourceID: "legacy-mangadex",
                 seriesTitle: series.title,
                 chapterTitle: chapter.displayTitle,
                 pageURLs: pages
@@ -1347,17 +1348,8 @@ private struct MangaReaderView: View {
     }
 }
 
-// Source-independent payload for the shared online page-curl reader.
-// Source adapters only need to resolve an ordered page manifest.
-private struct OnlineReaderRequest: Identifiable {
-    let id: String
-    let seriesTitle: String
-    let chapterTitle: String
-    let pageURLs: [URL]
-}
-
 private struct OnlineMangaReaderView: View {
-    let request: OnlineReaderRequest
+    let request: MangaReaderChapter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
