@@ -26,37 +26,39 @@ This work is isolated on the `extension-runtime-prototype` branch. The existing 
 
 ### Stage 0 — compatibility and license audit
 
-- Pin the upstream Suwayomi commit and inspect the exact modules needed by extensions.
-- Produce a dependency manifest with source URL, commit/version, license, notice location, and whether the component is modified.
-- Confirm the OpenJDK Mobile iOS target supports arm64 devices and the deployment target used by this app.
-- Identify unsupported extension APIs up front; never silently pretend an unsupported Android API works.
+- [x] Pin the upstream Suwayomi commit used by the reference implementation: `eb2dc0b19a9571b27c02bebc5c883e404b7bd7fb`.
+- [x] Confirm the upstream Suwayomi repository is MPL-2.0 and inspect AndroidCompat's per-file Apache-2.0 notices.
+- [ ] Produce a complete dependency manifest, including OpenJDK Mobile and every bundled runtime library.
+- [ ] Confirm the exact OpenJDK Mobile revision and iOS device target before adopting any binary.
 
 ### Stage 1 — host and fixture proof
 
-- Implement an independently maintained Java extension host using only approved dependencies.
-- Compile the host and run JVM-side tests on GitHub Actions, without invoking the IPA workflow.
-- Load a harmless fixture extension and prove manifest inspection, class loading, source enumeration, and JSON dispatch.
-- Test extension-library compatibility deliberately; do not assume every Keiyoushi package is supported.
+- [x] Add an independently maintained Java host prototype on this branch.
+- [x] Add safe textual-manifest inspection, extension-lib metadata gating (1.4–1.6), isolated JAR classloading, source enumeration, search dispatch, and unload.
+- [x] Add a fixture JAR built from source during CI; no binary fixture is committed.
+- [x] Add a separate GitHub Actions job so host tests do not invoke the IPA workflow.
+- [x] First GitHub Actions run passed: [run 1](https://github.com/Tnieson/MangaDownloader-iOS/actions/runs/48939165698).
+- [ ] Replace the temporary fixture-only interface with the approved Mihon/Suwayomi source API. The current fixture contract is **not** a real Tachiyomi extension API and does not prove real JAR compatibility.
 
 ### Stage 2 — iOS JVM proof
 
-- Build or obtain a reproducible, pinned OpenJDK Mobile device runtime.
-- Add a separate Swift package for the JNI bridge, isolated from the app's existing source adapters.
-- Start one persistent VM, call a host `ping`, and shut down only when the app process exits.
-- Package the runtime only after the app can verify all required runtime files and report actionable errors.
+- [ ] Build or obtain a reproducible, pinned OpenJDK Mobile device runtime.
+- [ ] Add a separate Swift package for the JNI bridge, isolated from the app's existing source adapters.
+- [ ] Start one persistent VM, call a host `ping`, and shut down only when the app process exits.
+- [ ] Package the runtime only after the app can verify all required runtime files and report actionable errors.
 
 ### Stage 3 — first real source
 
-- Install one user-selected, trusted test JAR after validating package name, version, manifest, and SHA-256.
-- Verify source listing, search, manga details, chapter listing, and page-list retrieval.
-- Verify extension-specific image headers/cookies can be represented by the native image pipeline.
-- Keep login, WebView, JavaScript, and image decryption as separately tested compatibility features.
+- [ ] Install one user-selected, trusted test JAR after validating package name, version, manifest, and SHA-256.
+- [ ] Verify source listing, search, manga details, chapter listing, and page-list retrieval.
+- [ ] Verify extension-specific image headers/cookies can be represented by the native image pipeline.
+- [ ] Keep login, WebView, JavaScript, and image decryption as separately tested compatibility features.
 
 ### Stage 4 — Discover integration
 
-- Replace the temporary name-based Keiyoushi-to-Nyora mapping with a runtime-backed source adapter.
-- Keep repositories opt-in and show trust/security warnings before installing executable extensions.
-- Preserve native reader, downloads, import, reading progress, and per-source settings.
+- [ ] Replace the temporary name-based Keiyoushi-to-Nyora mapping with a runtime-backed source adapter.
+- [ ] Keep repositories opt-in and show trust/security warnings before installing executable extensions.
+- [ ] Preserve native reader, downloads, import, reading progress, and per-source settings.
 
 ## Acceptance criteria
 
@@ -72,5 +74,6 @@ This work is isolated on the `extension-runtime-prototype` branch. The existing 
 
 - The current Keiyoushi catalogue parser only reads repository metadata. It does not execute JARs.
 - The current Discover bridge matches provider names to existing Nyora native connectors; it is temporary and is not extension compatibility.
-- No JVM, Android compatibility layer, or extension host is integrated into the app yet.
+- The Java host currently loads only the prototype fixture interface. Real Mihon/Tachiyomi source API support is not implemented.
+- No JVM, Android compatibility layer, or Swift/JNI bridge is integrated into the app.
 - No Xcode build or device test has been performed for this prototype.
