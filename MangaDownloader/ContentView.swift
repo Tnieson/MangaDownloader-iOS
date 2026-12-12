@@ -232,7 +232,7 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Open One Piece on official MANGA Plus")
-                    .disabled(!sourceStore.sources.first(where: { $0.id == "mangaplus" })!.isEnabled)
+                    .disabled(!(sourceStore.sources.first(where: { $0.id == "mangaplus" })?.isEnabled ?? true))
                     MangaDiscoveryView(isEnabled: sourceStore.sources.first(where: { $0.id == "mangadex" })?.isEnabled ?? true) { selectedURL in
                         mangaURL = selectedURL
                         Task { await loadManga() }
