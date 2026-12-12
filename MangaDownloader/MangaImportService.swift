@@ -85,8 +85,15 @@ enum MangaImportService {
         guard let archive = ZIPFoundation.Archive(url: url, accessMode: .read) else {
             throw ImportError.invalidArchive
         }
-        let entries = archive.filter { $0.type == .file && isImage(URL(fileURLWithPath: $0.path).pathExtension.lowercased()) }
-            .sorted { naturalLess($0.path, $1.path) }
+        let entries = archive.filter { entry in
+            let components = entry.path.split(separator: "/").map(String.init)
+            let isMetadata = components.contains("__MACOSX")
+                || components.contains(where: { $0.hasPrefix(".") || $0.hasPrefix("._") })
+            return entry.type == .file
+                && !isMetadata
+                && isImage(URL(fileURLWithPath: entry.path).pathExtension.lowercased())
+        }
+        .sorted { naturalLess($0.path, $1.path) }
         var names: [String] = []
         for (index, entry) in entries.enumerated() {
             let ext = URL(fileURLWithPath: entry.path).pathExtension.lowercased()
