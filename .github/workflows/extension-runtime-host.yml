@@ -56,14 +56,15 @@ jobs:
           mvn -version
           bash scripts/test-keiyoushi-api.sh "$GITHUB_WORKSPACE/.build/keiyoushi-api"
 
-      - name: Install pinned core compile SDK
+      - name: Install Android 36 compile SDK for core validation
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -1)"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platforms;android-37"
+          "$SDKMANAGER" "platforms;android-36"
+          sed -i 's/android-sdk-compile = "37"/android-sdk-compile = "36"/' .build/keiyoushi-api/gradle/kei.versions.toml
 
       - name: Compile actual Keiyoushi core and KeiSource
         working-directory: .build/keiyoushi-api
