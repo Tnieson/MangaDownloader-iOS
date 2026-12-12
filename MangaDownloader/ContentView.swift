@@ -1496,6 +1496,7 @@ private struct OnlineMangaReaderView: View {
                 isWideLayout = newValue
                 currentPage = spreadIndex(for: absolutePage, wide: newValue)
             }
+            .task { await loadPages(wide: wide) }
         }
         .background(Color.black)
         .preferredColorScheme(.dark)
