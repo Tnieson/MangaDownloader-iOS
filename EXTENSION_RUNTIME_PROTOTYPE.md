@@ -34,7 +34,7 @@ This work is isolated on the `extension-runtime-prototype` branch. The existing 
 - [x] Inspect the Keiyoushi manifest generator and correct the fixture's metadata field names to match it.
 - [ ] Complete per-file AndroidCompat notice review and a dependency bill of materials, including OpenJDK Mobile.
 - [ ] Confirm the exact OpenJDK Mobile revision and iOS device target before adopting any binary.
-- [ ] Resolve the API-version gap: inspected Suwayomi loader code supports extension-lib 1.3–1.6, while the pinned Mihon source API includes a property introduced in tachiyomix 1.7. Do not claim 1.7 support without a working test.
+- [x] Corrected the compatibility notes: current Keiyoushi extensions compile against a tachiyomix 1.6-derived stub and must implement `KeiSource`; the Mihon `language` property introduced in 1.7 has a default legacy fallback and is not by itself a confirmed binary incompatibility.
 
 See [EXTENSION_API_COMPATIBILITY.md](EXTENSION_API_COMPATIBILITY.md) for the detailed source references and compatibility notes.
 
@@ -47,7 +47,8 @@ See [EXTENSION_API_COMPATIBILITY.md](EXTENSION_API_COMPATIBILITY.md) for the det
 - [x] Corrected manifest fixture and host metadata handling passed the separate CI job: [run 5](https://github.com/Tnieson/MangaDownloader-iOS/actions/runs/48939469364).
 - [x] Add a separate GitHub Actions job so host tests do not invoke the IPA workflow.
 - [x] First GitHub Actions run passed: [run 1](https://github.com/Tnieson/MangaDownloader-iOS/actions/runs/48939165698).
-- [ ] Replace the temporary fixture-only interface with the pinned Mihon `Source` / `SourceFactory` API. The current fixture contract is **not** a real Tachiyomi extension API and does not prove real JAR compatibility.
+- [x] Add a reflection adapter for the public Mihon `Source` / `SourceFactory` binary names, with test-only ABI-shaped fixtures for direct source and legacy factory entry points.
+- [ ] Replace test-only stand-in interfaces with actual pinned Mihon/Keiyoushi API artifacts and load a real generated Keiyoushi entry point. The current tests are ABI-shape tests only.
 
 ### Stage 2 — iOS JVM proof
 
@@ -83,8 +84,8 @@ See [EXTENSION_API_COMPATIBILITY.md](EXTENSION_API_COMPATIBILITY.md) for the det
 
 - The current Keiyoushi catalogue parser only reads repository metadata. It does not execute JARs.
 - The current Discover bridge matches provider names to existing Nyora native connectors; it is temporary and is not extension compatibility.
-- The Java host currently loads only the prototype fixture interface. Real Mihon/Tachiyomi source API support is not implemented.
-- The fixture now mirrors the real manifest metadata names, but still does not prove execution of a real extension.
+- The Java host can reflectively enumerate Mihon `Source` and legacy `SourceFactory` entry points, but its CI tests use test-only stand-in interfaces. It is not yet compiled against the actual API artifacts and cannot execute current `KeiSource` suspend operations.
+- The fixture mirrors real manifest metadata names and the host tests the public entry-point shape, but still does not prove execution of a real extension.
 - The host currently uses a simple URLClassLoader and desktop JDK; it is not an extension sandbox and does not include AndroidCompat.
 - No JVM, Android compatibility layer, or Swift/JNI bridge is integrated into the app.
 - No Xcode build or device test has been performed for this prototype.
