@@ -63,7 +63,7 @@ At the pinned Mihon source API snapshot:
 - The API also exposes source identity/name/language and latest-support metadata.
 - `HttpSource` provides common HTTP behavior and compatibility helpers.
 
-The current Keiyoushi version catalog (reviewed 2026-12-12) specifies Kotlin Gradle plugin 2.4.10, coroutines 1.11.0, serialization 1.11.0, OkHttp 5.4.0, Jsoup 1.22.2, and Injekt commit `4135455a2a`. These are audit references, not yet a resolved or tested dependency lock for this iOS app. Extension-specific libraries and older extension generations may require additional dependencies.
+The current Keiyoushi version catalog (reviewed 2026-12-12) specifies Kotlin Gradle plugin 2.4.10, coroutines 1.11.0, serialization 1.11.0, OkHttp 5.4.0, Jsoup 1.22.2, and Injekt commit `4135455a2a`. CI now successfully compiles the pinned Keiyoushi `core` Android library and its actual `KeiSource` source against the pinned stub API. The CI runner does not yet publish Android API 37, so the validation checkout temporarily lowers only the compile SDK catalog value to API 36; this validates the Kotlin/core source build but is not a production Android SDK target decision. This is not yet a resolved runtime dependency lock for the iOS app. Extension-specific libraries and older extension generations may require additional dependencies.
 
 The newer Mihon `Source.language` property is marked as introduced in tachiyomix 1.7, but its default implementation falls back to the legacy `lang` property. Keiyoushi's current extension stub is based on 1.6 and does not require the 1.7 property. This alone is not evidence of a binary compatibility break.
 
@@ -108,9 +108,9 @@ The current Suwayomi loader demonstrates how much infrastructure is needed: it p
 
 ## Next acceptance milestones
 
-1. Compile the full compatibility host against the pinned Keiyoushi core/runtime API, including `KeiSource`, not only the published compile-time stubs.
-2. Build the actual KSP-generated `keiyoushi.source.Generated` entry point from a small genuine Keiyoushi extension module.
-3. Load an unmodified repository extension APK and resolve its full dependency graph.
-4. Bridge search, manga details, chapter updates, and page-list calls through Kotlin coroutines.
-5. Verify AndroidCompat, preferences, HTTP behavior, and image requests with a current Keiyoushi source.
+1. Build the actual KSP-generated `keiyoushi.source.Generated` entry point from a small genuine Keiyoushi extension module.
+2. Load an unmodified repository extension APK and resolve its full dependency graph.
+3. Bridge popular/latest/search, manga details, chapter updates, and page-list calls through Kotlin coroutines.
+4. Verify AndroidCompat, preferences, HTTP behavior, cookies, and image requests with a current Keiyoushi source.
+5. Produce a pinned runtime dependency bill of materials with license and compatibility checks.
 6. Only then investigate iOS arm64 JVM packaging and Swift/JNI integration.
