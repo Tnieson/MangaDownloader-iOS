@@ -46,7 +46,7 @@ struct KeiyoushiRepositoryView: View {
                         Section {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(index.name).font(.headline)
-                                Text("Official community extension catalogue")
+                                Text(index.badgeLabel.isEmpty ? "Community extension catalogue" : index.badgeLabel)
                                     .font(.caption).foregroundStyle(.secondary)
                                 Text("\(index.extensions.count) extension packages · \(index.extensions.reduce(0) { $0 + $1.sources.count }) providers")
                                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -69,25 +69,43 @@ struct KeiyoushiRepositoryView: View {
                                 }
                             }
                         }
-                        Section("Extensions and providers · \\(enabledSources.count) providers enabled") {
+                        Section("Extensions and providers · \(enabledSources.count) enabled") {
                             ForEach(filteredExtensions) { item in
                                 DisclosureGroup {
                                     ForEach(item.sources) { source in
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(source.name).font(.subheadline)
-                                            HStack {
-                                                Text(source.language.uppercased())
-                                                if let url = source.homeURL {
-                                                    Text("· \(url.host ?? url.absoluteString)")
+                                        VStack(alignment: .leading, spacing: 5) {
+                                            HStack(alignment: .top) {
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    Text(source.name).font(.subheadline)
+                                                    HStack {
+                                                        Text(source.language.uppercased())
+                                                        if let url = source.homeURL {
+                                                            Text("· \(url.host ?? url.absoluteString)")
+                                                        }
+                                                    }
+                                                    .font(.caption2).foregroundStyle(.secondary)
                                                 }
+                                                Spacer(minLength: 8)
+                                                Toggle("Enable provider", isOn: Binding(
+                                                    get: { isEnabled(source) },
+                                                    set: { setEnabled($0, for: source) }
+                                                ))
+                                                .labelsHidden()
+                                                .accessibilityLabel("Enable \(source.name)")
                                             }
-                                            .font(.caption2).foregroundStyle(.secondary)
+                                            if let message = source.message, !message.isEmpty {
+                                                Text(message).font(.caption2).foregroundStyle(.secondary)
+                                            }
                                         }
-                                        .padding(.vertical, 2)
+                                        .padding(.vertical, 3)
+                                    }
+                                    if item.isTorrent {
+                                        Label("Requires torrent capabilities", systemImage: "arrow.down.circle")
+                                            .font(.caption).foregroundStyle(.secondary)
                                     }
                                     Text("Package: \(item.packageName)")
                                         .font(.caption2.monospaced()).foregroundStyle(.tertiary)
-                                    Text("This provider is listed in Keiyoushi, but its Android extension cannot run in this iOS app yet.")
+                                    Text("Provider selection is saved. Its Android extension still needs an iOS-compatible runtime or a native adapter before it can fetch chapters.")
                                         .font(.caption).foregroundStyle(.secondary)
                                         .padding(.top, 4)
                                 } label: {
