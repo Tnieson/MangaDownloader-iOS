@@ -24,7 +24,7 @@ public final class MihonApiIntegrationTest {
         assertContains(search, "\"hasNextPage\":false");
 
         String pageThree = ExtensionHost.dispatch(
-            "{\"action\":\"searchManga\",\"extensionId\":\"fixture.keiyoushi.api\",\"query\":\"One Piece\",\"page\":3}"
+            "{\"action\":\"searchManga\",\"extensionId\":\"fixture.keiyoushi.api\",\"query\":\"One Piece\",\"page\":\"3\"}"
         );
         assertContains(pageThree, "\"ok\":true");
         assertContains(pageThree, "Search result page 3: One Piece");
@@ -47,7 +47,7 @@ public final class MihonApiIntegrationTest {
         assertContains(pages, "\"imageUrl\":\"https://example.org/image/1.jpg\"");
 
         assertContains(
-            ExtensionHost.dispatch("{\"action\":\"searchManga\",\"extensionId\":\"fixture.keiyoushi.api\",\"query\":\"One Piece\",\"page\":0}"),
+            ExtensionHost.dispatch("{\"action\":\"searchManga\",\"extensionId\":\"fixture.keiyoushi.api\",\"query\":\"One Piece\",\"page\":\"0\"}"),
             "positive integer"
         );
 
