@@ -26,6 +26,7 @@ struct ContentView: View {
     @State private var onlineReader: OnlineReaderRequest?
     @State private var webSource: WebSource?
     @State private var isImportingFiles = false
+    @State private var isProcessingImport = false
 
     private let service = MangaDexService()
 
@@ -520,39 +521,40 @@ struct ContentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .center) {
-                    Text("My Library").font(.largeTitle.bold())
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("My Library").font(.largeTitle.bold())
+                        Text("\(library.records.count) books and chapters")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
                     Spacer()
                     Button { isImportingFiles = true } label: {
-                        Label("Import", systemImage: "square.and.arrow.down")
+                        Label(isProcessingImport ? "Importing…" : "Import", systemImage: "square.and.arrow.down")
                             .font(.subheadline.weight(.semibold))
                     }
                     .buttonStyle(.borderedProminent)
+                    .disabled(isProcessingImport)
                 }
-                Text("Downloaded chapters and imported books are stored on this iPhone for offline reading.")
-                    .foregroundStyle(.secondary)
+                if isProcessingImport {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Adding files to your library…")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                }
+                Text("Your downloaded chapters and imported books stay on this iPhone for offline reading.")
+                    .font(.subheadline).foregroundStyle(.secondary)
                 if library.records.isEmpty {
-                    ContentUnavailableView("Your library is empty", systemImage: "books.vertical", description: Text("Download chapters or tap Import to open ZIP, CBZ, PDF, or image files."))
+                    ContentUnavailableView("Your library is empty", systemImage: "books.vertical",
+                        description: Text("Import a ZIP or CBZ manga archive, PDF, or image collection to start reading."))
                         .frame(maxWidth: .infinity, minHeight: 260)
                 } else {
                     ForEach(library.records) { record in
                         Button { readerRecord = record } label: {
                             HStack(spacing: 14) {
-                                if let coverString = record.coverURL, let coverURL = URL(string: coverString) {
-                                    AsyncImage(url: coverURL) { image in
-                                        image.resizable().scaledToFill()
-                                    } placeholder: {
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .fill(Color.accentColor.opacity(0.12))
-                                            .overlay(Image(systemName: "book.pages").foregroundStyle(.tint))
-                                    }
-                                    .frame(width: 62, height: 82)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                                } else {
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .fill(Color.accentColor.opacity(0.12))
-                                        .frame(width: 62, height: 82)
-                                        .overlay(Image(systemName: "book.pages").font(.title2).foregroundStyle(.tint))
-                                }
+                                libraryCover(for: record)
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(record.seriesTitle).font(.headline).foregroundStyle(.primary)
                                     Text(record.chapterTitle).font(.subheadline).foregroundStyle(.secondary)
@@ -577,6 +579,49 @@ struct ContentView: View {
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    @ViewBuilder
+    private func libraryCover(for record: LocalChapterRecord) -> some View {
+        if let coverString = record.coverURL, let coverURL = URL(string: coverString), !coverURL.isFileURL {
+            AsyncImage(url: coverURL) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                coverPlaceholder
+            }
+            .frame(width: 66, height: 88)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        } else if let firstPage = localPageURL(for: record, filename: record.pageFiles.first),
+                  let image = UIImage(contentsOfFile: firstPage.path) {
+            Image(uiImage: image)
+                .resizable().scaledToFill()
+                .frame(width: 66, height: 88)
+                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+        } else {
+            coverPlaceholder
+        }
+    }
+
+    private var coverPlaceholder: some View {
+        RoundedRectangle(cornerRadius: 10)
+            .fill(Color.accentColor.opacity(0.12))
+            .frame(width: 66, height: 88)
+            .overlay(Image(systemName: "book.pages").font(.title2).foregroundStyle(.tint))
+    }
+
+    private func localPageURL(for record: LocalChapterRecord, filename: String?) -> URL? {
+        guard let filename else { return nil }
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let root = documents.appendingPathComponent("MangaLibrary", isDirectory: true)
+        let matches = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        for seriesFolder in matches {
+            let chapterFolder = seriesFolder.appendingPathComponent(record.id, isDirectory: true)
+            if FileManager.default.fileExists(atPath: chapterFolder.path) {
+                return chapterFolder.appendingPathComponent(filename)
+            }
+        }
+        return nil
     }
 
     private var activityScreen: some View {
@@ -722,18 +767,28 @@ struct ContentView: View {
         switch result {
         case .success(let urls):
             guard !urls.isEmpty else { return }
+            isProcessingImport = true
             Task {
+                var failures: [String] = []
+                var importedCount = 0
                 for url in urls {
                     do {
                         let record = try MangaImportService.importFile(from: url)
                         library.add(record)
-                        activity.insert("Imported \\(record.seriesTitle) · \\(record.pageFiles.count) pages", at: 0)
+                        importedCount += 1
+                        activity.insert("Imported \(record.seriesTitle) · \(record.pageFiles.count) pages", at: 0)
                     } catch {
-                        activity.insert("Import failed: \\(error.localizedDescription)", at: 0)
-                        errorMessage = error.localizedDescription
+                        failures.append("\(url.lastPathComponent): \(error.localizedDescription)")
+                        activity.insert("Import failed: \(url.lastPathComponent)", at: 0)
                     }
                 }
+                isProcessingImport = false
                 selectedTab = 1
+                if !failures.isEmpty {
+                    errorMessage = failures.joined(separator: "\n")
+                } else if importedCount > 0 {
+                    activity.insert("Successfully imported \(importedCount) file(s).", at: 0)
+                }
             }
         case .failure(let error):
             errorMessage = error.localizedDescription
