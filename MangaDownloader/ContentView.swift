@@ -846,6 +846,7 @@ private struct MangaReaderView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .automatic))
             .background(Color.black)
+            .ignoresSafeArea()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Close") { dismiss() }
