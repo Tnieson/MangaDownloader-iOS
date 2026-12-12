@@ -13,6 +13,31 @@ enum MangaImportService {
 
         let fileManager = FileManager.default
         let id = UUID().uuidString
+        let ext = sourceURL.pathExtension.lowercased()
+        guard !ext.isEmpty else { throw ImportError.unsupportedFormat }
+
+        // Files selected from iCloud Drive and other providers may be security-scoped
+        // or only temporarily available. Stage a local copy before opening the archive.
+        let stagingFolder = fileManager.temporaryDirectory
+            .appendingPathComponent("MangaImport-\(id)", isDirectory: true)
+        try fileManager.createDirectory(at: stagingFolder, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: stagingFolder) }
+
+        let stagedURL = stagingFolder.appendingPathComponent("source.\(ext)")
+        var coordinationError: NSError?
+        var copyError: Error?
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        coordinator.coordinate(readingItemAt: sourceURL, options: [], error: &coordinationError) { readableURL in
+            do {
+                try fileManager.copyItem(at: readableURL, to: stagedURL)
+            } catch {
+                copyError = error
+            }
+        }
+        if let coordinationError { throw ImportError.fileAccess(coordinationError.localizedDescription) }
+        if let copyError { throw ImportError.fileAccess(copyError.localizedDescription) }
+        guard fileManager.fileExists(atPath: stagedURL.path) else { throw ImportError.fileAccess("The selected file could not be copied into the app.") }
+
         let title = sourceURL.deletingPathExtension().lastPathComponent
         let root = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("MangaLibrary", isDirectory: true)
@@ -20,22 +45,21 @@ enum MangaImportService {
             .appendingPathComponent(id, isDirectory: true)
         try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
 
-        let ext = sourceURL.pathExtension.lowercased()
         var pages: [String] = []
         do {
             switch ext {
             case "zip", "cbz":
-                pages = try importZIP(sourceURL, into: root)
+                pages = try importZIP(stagedURL, into: root)
             case "cbr", "rar":
-                pages = try importRAR(sourceURL, into: root)
+                pages = try importRAR(stagedURL, into: root)
             case "epub":
-                pages = try importEPUB(sourceURL, into: root)
+                pages = try importEPUB(stagedURL, into: root)
             case "pdf":
-                pages = try importPDF(sourceURL, into: root)
+                pages = try importPDF(stagedURL, into: root)
             default:
                 if isImage(ext) {
                     let name = "0001-" + safeFilename(sourceURL.lastPathComponent)
-                    try fileManager.copyItem(at: sourceURL, to: root.appendingPathComponent(name))
+                    try fileManager.copyItem(at: stagedURL, to: root.appendingPathComponent(name))
                     pages = [name]
                 } else {
                     throw ImportError.unsupportedFormat
@@ -204,6 +228,7 @@ enum MangaImportService {
 
     private enum ImportError: LocalizedError {
         case unsupportedFormat, invalidArchive, invalidPDF, invalidEPUB, noReadablePages
+        case fileAccess(String)
         var errorDescription: String? {
             switch self {
             case .unsupportedFormat: return "This file type isn't supported. Import ZIP, CBZ, CBR, RAR, image, PDF, or image-based EPUB files."
@@ -211,6 +236,7 @@ enum MangaImportService {
             case .invalidPDF: return "The PDF couldn't be opened or contains no pages."
             case .invalidEPUB: return "The EPUB package couldn't be read. Image-based manga EPUBs are supported; text-only EPUB books need a dedicated text reader."
             case .noReadablePages: return "No readable manga pages were found in this file."
+            case .fileAccess(let detail): return "The selected file could not be accessed. Make sure it is available in Files and try again. Details: \(detail)"
             }
         }
     }
