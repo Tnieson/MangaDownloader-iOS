@@ -154,13 +154,18 @@ struct ContentView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Manga Downloader").font(.largeTitle.bold())
-                        Text("Paste a manga URL to load its chapters.")
+                        Text("Discover manga, then browse chapters and read.")
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
                     Image(systemName: "arrow.down.to.line")
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(.tint)
+                }
+
+                MangaDiscoveryView { selectedURL in
+                    mangaURL = selectedURL
+                    Task { await loadManga() }
                 }
 
                 urlPanel
