@@ -138,6 +138,17 @@ struct NyoraHelperService: Sendable {
         request.timeoutInterval = 45
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Manga Downloader iOS (+https://github.com/Tnieson/MangaDownloader-iOS)", forHTTPHeaderField: "User-Agent")
+
+        // The hosted catalogue is session-gated. Browser clients receive an
+        // Origin header automatically, then exchange /app/session for a short-
+        // lived bearer token before requesting /sources/catalog. Native URLSession
+        // does not add Origin to this flow, so provide the public Nyora web origin.
+        if cleanPath == "sources/catalog" {
+            request.setValue("https://web.nyora.xyz", forHTTPHeaderField: "Origin")
+            let token = try await NyoraAppSession.shared.token(baseURL: baseURL)
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        }
+
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw NyoraHelperError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
@@ -220,5 +231,47 @@ enum NyoraHelperError: LocalizedError {
         case .server(let message):
             return message
         }
+    }
+}
+
+
+/// Keeps the helper's short-lived app-session ticket in memory only.
+private actor NyoraAppSession {
+    static let shared = NyoraAppSession()
+
+    private var cachedToken: String?
+    private var expiresAt: Date?
+
+    func token(baseURL: URL) async throws -> String {
+        if let cachedToken, let expiresAt, expiresAt.timeIntervalSinceNow > 15 {
+            return cachedToken
+        }
+
+        let url = baseURL.appendingPathComponent("app/session")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 20
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("https://web.nyora.xyz", forHTTPHeaderField: "Origin")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse,
+              (200..<300).contains(http.statusCode) else {
+            let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let message = payload?["error"] as? String
+                ?? "The manga catalogue could not establish an app session."
+            throw NyoraHelperError.server(message)
+        }
+
+        guard let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let token = payload["token"] as? String,
+              let lifetime = payload["expiresIn"] as? TimeInterval,
+              lifetime > 0, lifetime <= 300 else {
+            throw NyoraHelperError.invalidResponse
+        }
+
+        cachedToken = token
+        expiresAt = Date().addingTimeInterval(lifetime)
+        return token
     }
 }
