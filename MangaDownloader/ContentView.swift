@@ -240,53 +240,6 @@ struct ContentView: View {
         }
         .background(Color(uiColor: .systemBackground))
     }
-    private var urlPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Manga URL", systemImage: "link")
-                .font(.headline)
-
-            HStack(spacing: 8) {
-                TextField("Paste a manga website or MangaDex URL…", text: $mangaURL)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .lineLimit(1)
-                    .submitLabel(.go)
-                    .onSubmit { Task { await loadManga() } }
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 13)
-                    .frame(minWidth: 0)
-                    .background(Color(uiColor: .tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 11))
-
-                Button("Paste") {
-                    if let value = UIPasteboard.general.string { mangaURL = value }
-                }
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 13)
-                .background(Color(uiColor: .tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 11))
-
-                Button {
-                    Task { await loadManga() }
-                } label: {
-                    HStack(spacing: 6) {
-                        if isLoading { ProgressView().tint(.white) }
-                        Text("Load")
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 15)
-                    .padding(.vertical, 13)
-                    .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 11))
-                }
-                .disabled(isLoading || isDownloading || mangaURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-            .disabled(isDownloading)
-        }
-        .padding(16)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
-    }
-
     private var favoriteSeries: Set<String> {
         Set(favoriteSeriesIDs.split(separator: "|").map(String.init))
     }
