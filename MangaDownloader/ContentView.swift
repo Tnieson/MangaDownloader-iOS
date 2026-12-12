@@ -1,22 +1,34 @@
 import SwiftUI
 
+// MARK: - App shell
+
 struct ContentView: View {
+    @StateObject private var library = MangaLibraryStore()
     @State private var mangaURL = ""
     @State private var selectedTab = 0
-    @State private var showEngineNotice = false
+    @State private var manga: MangaDexSeries?
+    @State private var chapters: [MangaDexChapter] = []
+    @State private var selectedChapterIDs = Set<String>()
+    @State private var selectedLanguage = "en"
+    @State private var availableLanguages: [String] = []
+    @State private var isLoading = false
+    @State private var isDownloading = false
+    @State private var downloadProgress = 0.0
+    @State private var activity: [String] = []
+    @State private var errorMessage: String?
+    @State private var readerRecord: LocalChapterRecord?
+
+    private let service = MangaDexService()
 
     var body: some View {
         GeometryReader { geometry in
-            let wideLayout = geometry.size.width >= 700
-
+            let wide = geometry.size.width >= 760
             Group {
-                if wideLayout {
+                if wide {
                     HStack(spacing: 0) {
-                        sidebar
-                            .frame(width: 230)
+                        sidebar.frame(width: 230)
                         Divider()
                         mainContent
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 } else {
                     VStack(spacing: 0) {
@@ -25,34 +37,37 @@ struct ContentView: View {
                     }
                 }
             }
-            .background(Color(uiColor: .systemBackground))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(uiColor: .systemBackground))
         }
-        // Let the app surface reach the physical left and right display edges.
-        // Keep the top and bottom content safe from system status/navigation areas.
         .ignoresSafeArea(.container, edges: .horizontal)
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
-        .alert("Downloader setup", isPresented: $showEngineNotice) {
-            Button("OK", role: .cancel) { }
+        .preferredColorScheme(nil)
+        .task { await refreshLibrary() }
+        .fullScreenCover(item: $readerRecord) { record in
+            MangaReaderView(record: record)
+        }
+        .alert("Unable to load manga", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { errorMessage = nil }
         } message: {
-            Text("The iPhone interface is in place. Next we’ll connect the downloader engine and supported manga sites.")
+            Text(errorMessage ?? "Please check the URL and try again.")
         }
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Manga Downloader", systemImage: "books.vertical.fill")
-                .font(.title3.bold())
+        VStack(alignment: .leading, spacing: 10) {
+            brandHeader
                 .padding(.horizontal, 18)
-                .padding(.top, 28)
-
-            navigationButton("Download", icon: "arrow.down.circle.fill", tab: 0)
-            navigationButton("My Library", icon: "books.vertical", tab: 1)
+                .padding(.top, 26)
+                .padding(.bottom, 18)
+            navigationButton("Series", icon: "books.vertical.fill", tab: 0)
+            navigationButton("Library", icon: "books.vertical", tab: 1)
             navigationButton("Activity", icon: "clock.arrow.circlepath", tab: 2)
-
             Spacer()
-
-            Text("iPhone edition")
+            Text("Native iPhone edition")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(18)
@@ -61,17 +76,31 @@ struct ContentView: View {
         .background(Color(uiColor: .secondarySystemBackground))
     }
 
+    private var brandHeader: some View {
+        HStack(spacing: 11) {
+            Image(systemName: "books.vertical.fill")
+                .font(.title2)
+                .foregroundStyle(.white)
+                .frame(width: 42, height: 42)
+                .background(
+                    LinearGradient(colors: [Color.indigo, Color.purple], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 12)
+                )
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Manga Downloader").font(.headline.bold())
+                Text("Read it offline").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private func navigationButton(_ title: String, icon: String, tab: Int) -> some View {
-        Button {
-            selectedTab = tab
-        } label: {
+        Button { selectedTab = tab } label: {
             Label(title, systemImage: icon)
                 .font(.body.weight(selectedTab == tab ? .semibold : .regular))
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 16)
                 .padding(.vertical, 13)
-                .background(selectedTab == tab ? Color.accentColor.opacity(0.14) : .clear)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .background(selectedTab == tab ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 10)
@@ -79,127 +108,320 @@ struct ContentView: View {
 
     @ViewBuilder
     private var mainContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(pageTitle)
-                            .font(.largeTitle.bold())
-                        Text(pageSubtitle)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 8)
-                    Image(systemName: "books.vertical.fill")
-                        .font(.title)
-                        .foregroundStyle(.tint)
-                        .padding(14)
-                        .background(Color.accentColor.opacity(0.12), in: Circle())
-                }
-
-                if selectedTab == 0 {
-                    downloadPanel
-                } else if selectedTab == 1 {
-                    emptyPanel(
-                        icon: "books.vertical",
-                        title: "Your library is waiting",
-                        detail: "Downloaded manga will appear here for offline reading."
-                    )
-                } else {
-                    emptyPanel(
-                        icon: "clock.arrow.circlepath",
-                        title: "No downloads yet",
-                        detail: "Download activity and progress will appear here."
-                    )
-                }
+        VStack(spacing: 0) {
+            if selectedTab == 0 {
+                seriesScreen
+            } else if selectedTab == 1 {
+                libraryScreen
+            } else {
+                activityScreen
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 24)
-            // Use the full available width instead of constraining the interface
-            // to a desktop-style centered column.
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(uiColor: .systemBackground))
     }
 
-    private var downloadPanel: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Start a download")
-                    .font(.title2.bold())
-                Text("Paste the address of a manga series to get started.")
-                    .foregroundStyle(.secondary)
-            }
+    private var seriesScreen: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Series").font(.largeTitle.bold())
+                        Text("Paste a manga URL to load its chapters.")
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "arrow.down.to.line")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.tint)
+                }
 
+                urlPanel
+
+                if let manga {
+                    seriesDetails(manga)
+                    chapterPanel
+                } else if !isLoading {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label("How it works", systemImage: "info.circle")
+                            .font(.headline)
+                        Text("Paste a MangaDex series link, choose the chapters and language, then download them for offline reading. More site adapters will be added in later updates.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 22)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var urlPanel: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label("Manga URL", systemImage: "link")
+                    .font(.headline)
+                Spacer()
+                Button("Paste") {
+                    if let value = UIPasteboard.general.string { mangaURL = value }
+                }
+                .font(.subheadline.weight(.semibold))
+            }
             HStack(spacing: 10) {
-                Image(systemName: "link")
-                    .foregroundStyle(.secondary)
-                TextField("https://example.com/manga/series", text: $mangaURL)
+                TextField("https://mangadex.org/title/…", text: $mangaURL, axis: .vertical)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .lineLimit(1...3)
+                    .submitLabel(.go)
+                    .onSubmit { Task { await loadManga() } }
+                if !mangaURL.isEmpty {
+                    Button { mangaURL = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                }
             }
-            .padding(16)
-            .background(Color(uiColor: .tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
-
+            .padding(14)
+            .background(Color(uiColor: .tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
             Button {
-                showEngineNotice = true
+                Task { await loadManga() }
             } label: {
-                Label("Load manga", systemImage: "arrow.down.circle.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 15)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(mangaURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-            Divider()
-
-            Label("Designed for your iPhone Duo", systemImage: "rectangle.split.2x1")
+                HStack {
+                    if isLoading { ProgressView().tint(.white) }
+                    Text(isLoading ? "Loading series…" : "Load manga")
+                    Spacer()
+                    Image(systemName: "arrow.right")
+                }
                 .font(.headline)
-            Text("The layout expands to use the available screen in landscape and portrait, with edge-to-edge backgrounds and a full-width content area.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .foregroundStyle(.white)
+                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 12))
+            }
+            .disabled(isLoading || mangaURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
-        .padding(22)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22))
+        .padding(18)
+        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
     }
 
-    private func emptyPanel(icon: String, title: String, detail: String) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 38))
-                .foregroundStyle(.tint)
-            Text(title).font(.title3.bold())
-            Text(detail)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+    private func seriesDetails(_ series: MangaDexSeries) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 14) {
+                if let cover = series.coverURL {
+                    AsyncImage(url: cover) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        RoundedRectangle(cornerRadius: 10).fill(Color(uiColor: .tertiarySystemFill))
+                            .overlay(Image(systemName: "book.closed").foregroundStyle(.secondary))
+                    }
+                    .frame(width: 94, height: 132)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                } else {
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(Color(uiColor: .tertiarySystemFill))
+                        .frame(width: 94, height: 132)
+                        .overlay(Image(systemName: "book.closed").font(.largeTitle).foregroundStyle(.secondary))
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(series.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                    Text("\(chapters.count) available chapters")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    if !series.description.isEmpty {
+                        Text(series.description)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(4)
+                    }
+                    Menu {
+                        ForEach(availableLanguages, id: \.self) { language in
+                            Button(languageName(language)) {
+                                selectedLanguage = language
+                                Task { await reloadChapters() }
+                            }
+                        }
+                    } label: {
+                        Label(languageName(selectedLanguage), systemImage: "globe")
+                            .font(.subheadline.weight(.medium))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 8)
+                            .background(Color.accentColor.opacity(0.12), in: Capsule())
+                    }
+                }
+                Spacer(minLength: 0)
+            }
         }
-        .frame(maxWidth: .infinity)
-        .padding(40)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22))
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private var chapterPanel: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Chapters").font(.title2.bold())
+                    Text("\(selectedChapterIDs.count) selected")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("All") { selectedChapterIDs = Set(chapters.map(\.id)) }
+                Button("None") { selectedChapterIDs.removeAll() }
+            }
+            .buttonStyle(.borderless)
+
+            if chapters.isEmpty {
+                ContentUnavailableView("No chapters found", systemImage: "text.book.closed", description: Text("Try another language or series URL."))
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(chapters) { chapter in
+                        Button {
+                            if selectedChapterIDs.contains(chapter.id) {
+                                selectedChapterIDs.remove(chapter.id)
+                            } else {
+                                selectedChapterIDs.insert(chapter.id)
+                            }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: selectedChapterIDs.contains(chapter.id) ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3)
+                                    .foregroundStyle(selectedChapterIDs.contains(chapter.id) ? Color.accentColor : Color.secondary)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(chapter.displayTitle).font(.body.weight(.medium)).foregroundStyle(.primary)
+                                    Text([chapter.volume.map { "Vol. \($0)" }, chapter.language.uppercased(), "\(chapter.pages) pages"].compactMap { $0 }.joined(separator: " · "))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if chapter.externalURL != nil {
+                                    Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        if chapter.id != chapters.last?.id { Divider() }
+                    }
+                }
+            }
+
+            if isDownloading {
+                VStack(alignment: .leading, spacing: 8) {
+                    ProgressView(value: downloadProgress)
+                    Text("Downloading selected chapters · \(Int(downloadProgress * 100))%")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+
+            Button {
+                Task { await downloadSelectedChapters() }
+            } label: {
+                HStack {
+                    if isDownloading { ProgressView().tint(.white) }
+                    Text(isDownloading ? "Downloading…" : "Download \(selectedChapterIDs.count) chapters")
+                    Spacer()
+                    Image(systemName: "arrow.down.circle.fill")
+                }
+                .font(.headline)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 15)
+                .foregroundStyle(.white)
+                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 13))
+            }
+            .disabled(isDownloading || selectedChapterIDs.isEmpty)
+        }
+        .padding(18)
+        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private var libraryScreen: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("My Library").font(.largeTitle.bold())
+                Text("Downloaded chapters are stored on this iPhone for offline reading.")
+                    .foregroundStyle(.secondary)
+                if library.records.isEmpty {
+                    ContentUnavailableView("Your library is empty", systemImage: "books.vertical", description: Text("Download chapters from the Series tab and they'll appear here."))
+                        .frame(maxWidth: .infinity, minHeight: 260)
+                } else {
+                    ForEach(library.records) { record in
+                        Button { readerRecord = record } label: {
+                            HStack(spacing: 14) {
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(Color.accentColor.opacity(0.12))
+                                    .frame(width: 62, height: 82)
+                                    .overlay(Image(systemName: "book.pages").font(.title2).foregroundStyle(.tint))
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(record.seriesTitle).font(.headline).foregroundStyle(.primary)
+                                    Text(record.chapterTitle).font(.subheadline).foregroundStyle(.secondary)
+                                    Text("\(record.pageFiles.count) pages · Offline")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                            }
+                            .padding(12)
+                            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 15))
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                library.delete(record)
+                            } label: { Label("Delete chapter", systemImage: "trash") }
+                        }
+                    }
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var activityScreen: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    Text("Activity").font(.largeTitle.bold())
+                    Spacer()
+                    Button("Clear") { activity.removeAll() }.disabled(activity.isEmpty)
+                }
+                if activity.isEmpty {
+                    ContentUnavailableView("No recent activity", systemImage: "clock.arrow.circlepath", description: Text("Loading and download updates will appear here."))
+                        .frame(maxWidth: .infinity, minHeight: 250)
+                } else {
+                    ForEach(Array(activity.enumerated()), id: \.offset) { _, line in
+                        Label(line, systemImage: "checkmark.circle")
+                            .font(.subheadline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(13)
+                            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+            }
+            .padding(18)
+        }
     }
 
     private var bottomBar: some View {
         HStack {
-            bottomButton("Download", icon: "arrow.down.circle.fill", tab: 0)
+            bottomButton("Series", icon: "books.vertical.fill", tab: 0)
             Spacer()
             bottomButton("Library", icon: "books.vertical", tab: 1)
             Spacer()
             bottomButton("Activity", icon: "clock.arrow.circlepath", tab: 2)
         }
-        .padding(.horizontal, 30)
-        .padding(.top, 12)
+        .padding(.horizontal, 28)
+        .padding(.top, 10)
         .padding(.bottom, 8)
         .background(.bar)
     }
 
     private func bottomButton(_ title: String, icon: String, tab: Int) -> some View {
-        Button {
-            selectedTab = tab
-        } label: {
-            VStack(spacing: 5) {
+        Button { selectedTab = tab } label: {
+            VStack(spacing: 4) {
                 Image(systemName: icon).font(.title3)
                 Text(title).font(.caption)
             }
@@ -208,11 +430,372 @@ struct ContentView: View {
         .buttonStyle(.plain)
     }
 
-    private var pageTitle: String {
-        selectedTab == 0 ? "Download manga" : selectedTab == 1 ? "My Library" : "Activity"
+    private func loadManga() async {
+        guard !isLoading else { return }
+        isLoading = true
+        manga = nil
+        chapters = []
+        selectedChapterIDs = []
+        do {
+            let result = try await service.loadSeries(from: mangaURL, language: selectedLanguage)
+            manga = result.series
+            chapters = result.chapters
+            availableLanguages = result.languages
+            if !availableLanguages.contains(selectedLanguage) {
+                selectedLanguage = availableLanguages.first ?? "en"
+            }
+            selectedChapterIDs = Set(chapters.map(\.id))
+            activity.insert("Loaded \(result.series.title) · \(chapters.count) chapters", at: 0)
+        } catch {
+            errorMessage = error.localizedDescription
+            activity.insert("Load failed: \(error.localizedDescription)", at: 0)
+        }
+        isLoading = false
     }
 
-    private var pageSubtitle: String {
-        selectedTab == 0 ? "Your manga, ready to read offline." : selectedTab == 1 ? "Your saved series and chapters." : "Track your recent downloads."
+    private func reloadChapters() async {
+        guard let manga else { return }
+        isLoading = true
+        do {
+            chapters = try await service.fetchChapters(mangaID: manga.id, language: selectedLanguage)
+            selectedChapterIDs = Set(chapters.map(\.id))
+            activity.insert("Loaded \(chapters.count) chapters · \(languageName(selectedLanguage))", at: 0)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isLoading = false
+    }
+
+    private func downloadSelectedChapters() async {
+        guard let manga else { return }
+        let selected = chapters.filter { selectedChapterIDs.contains($0.id) && $0.externalURL == nil }
+        guard !selected.isEmpty else {
+            errorMessage = "The selected chapters are hosted externally or contain no downloadable pages."
+            return
+        }
+        isDownloading = true
+        downloadProgress = 0
+        var completed = 0
+        for chapter in selected {
+            do {
+                let record = try await service.download(chapter: chapter, series: manga)
+                library.add(record)
+                completed += 1
+                activity.insert("Saved \(manga.title) · \(chapter.displayTitle)", at: 0)
+            } catch {
+                activity.insert("Failed \(chapter.displayTitle): \(error.localizedDescription)", at: 0)
+            }
+            downloadProgress = Double(completed) / Double(selected.count)
+        }
+        isDownloading = false
+        selectedChapterIDs.subtract(Set(selected.map(\.id)))
+        selectedTab = 2
+    }
+
+    private func refreshLibrary() async {
+        library.reload()
+    }
+
+    private func languageName(_ code: String) -> String {
+        Locale.current.localizedString(forLanguageCode: code)?.capitalized ?? code.uppercased()
+    }
+}
+
+// MARK: - MangaDex API
+
+private struct MangaDexService {
+    private let base = URL(string: "https://api.mangadex.org")!
+
+    func loadSeries(from rawURL: String, language: String) async throws -> (series: MangaDexSeries, chapters: [MangaDexChapter], languages: [String]) {
+        guard let url = URL(string: rawURL.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let host = url.host?.lowercased(), host == "mangadex.org" || host == "www.mangadex.org" else {
+            throw MangaAppError.invalidURL
+        }
+        let parts = url.pathComponents
+        var mangaID: String?
+        if let index = parts.firstIndex(of: "title"), parts.indices.contains(index + 1) {
+            mangaID = parts[index + 1]
+        } else if let index = parts.firstIndex(of: "chapter"), parts.indices.contains(index + 1) {
+            let chapter: ChapterLookup = try await get("/chapter/\(parts[index + 1])")
+            mangaID = chapter.data.relationships.first(where: { $0.type == "manga" })?.id
+        }
+        guard let id = mangaID, UUID(uuidString: id) != nil else { throw MangaAppError.invalidURL }
+
+        let detail: MangaDetail = try await get("/manga/\(id)")
+        let attrs = detail.data.attributes
+        let title = attrs.title["en"] ?? attrs.title.values.first ?? "Untitled manga"
+        let description = attrs.description["en"] ?? attrs.description.values.first ?? ""
+        let languages = Array(Set(attrs.availableTranslatedLanguages)).sorted()
+        let coverID = detail.data.relationships.first(where: { $0.type == "cover_art" })?.id
+        var coverURL: URL?
+        if let coverID {
+            let cover: CoverDetail = try await get("/cover/\(coverID)")
+            if let filename = cover.data.attributes.fileName {
+                coverURL = URL(string: "https://uploads.mangadex.org/covers/\(id)/\(filename).256.jpg")
+            }
+        }
+        let series = MangaDexSeries(id: id, title: title, description: description, coverURL: coverURL)
+        let lang = languages.contains(language) ? language : (languages.first ?? "en")
+        let feed = try await fetchChapters(mangaID: id, language: lang)
+        return (series, feed, languages)
+    }
+
+    func fetchChapters(mangaID: String, language: String) async throws -> [MangaDexChapter] {
+        var result: [MangaDexChapter] = []
+        var offset = 0
+        while true {
+            var components = URLComponents(url: base.appendingPathComponent("manga/\(mangaID)/feed"), resolvingAgainstBaseURL: false)!
+            components.queryItems = [
+                URLQueryItem(name: "limit", value: "500"),
+                URLQueryItem(name: "offset", value: String(offset)),
+                URLQueryItem(name: "order[volume]", value: "asc"),
+                URLQueryItem(name: "order[chapter]", value: "asc"),
+                URLQueryItem(name: "translatedLanguage[]", value: language),
+                URLQueryItem(name: "includes[]", value: "scanlation_group")
+            ]
+            let response: ChapterFeed = try await request(components.url!)
+            let items = response.data.map { item in
+                MangaDexChapter(
+                    id: item.id,
+                    number: item.attributes.chapter ?? "?",
+                    title: item.attributes.title ?? "",
+                    volume: item.attributes.volume,
+                    language: item.attributes.translatedLanguage,
+                    pages: item.attributes.pages,
+                    externalURL: item.attributes.externalURL
+                )
+            }
+            result.append(contentsOf: items)
+            if response.data.count < 500 { break }
+            offset += 500
+        }
+        return result
+    }
+
+    func download(chapter: MangaDexChapter, series: MangaDexSeries) async throws -> LocalChapterRecord {
+        let feed: AtHomeResponse = try await get("/at-home/server/\(chapter.id)")
+        let names = feed.chapter.data
+        guard !names.isEmpty else { throw MangaAppError.noPages }
+        let folder = try libraryFolder(series: series, chapter: chapter)
+        var saved: [String] = []
+        for (index, name) in names.enumerated() {
+            let url = URL(string: feed.baseURL + "/data/" + feed.chapter.hash + "/" + name)!
+            var request = URLRequest(url: url)
+            request.setValue("Manga Downloader iOS", forHTTPHeaderField: "User-Agent")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw MangaAppError.downloadFailed }
+            let filename = String(format: "%03d", index + 1) + "-" + URL(fileURLWithPath: name).lastPathComponent
+            try data.write(to: folder.appendingPathComponent(filename), options: .atomic)
+            saved.append(filename)
+        }
+        return LocalChapterRecord(
+            id: chapter.id,
+            seriesTitle: series.title,
+            chapterTitle: chapter.displayTitle,
+            folderName: folder.lastPathComponent + "-" + chapter.id,
+            pageFiles: saved
+        )
+    }
+
+    private func libraryFolder(series: MangaDexSeries, chapter: MangaDexChapter) throws -> URL {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let safeTitle = series.title.map { $0.isLetter || $0.isNumber || $0 == " " || $0 == "-" ? $0 : "-" }
+        let root = documents.appendingPathComponent("MangaLibrary", isDirectory: true)
+            .appendingPathComponent(String(safeTitle), isDirectory: true)
+            .appendingPathComponent(chapter.id, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return root
+    }
+
+    private func get<T: Decodable>(_ path: String) async throws -> T {
+        try await request(base.appendingPathComponent(path))
+    }
+
+    private func request<T: Decodable>(_ url: URL) async throws -> T {
+        var request = URLRequest(url: url)
+        request.setValue("Manga Downloader iOS (+https://github.com/Tnieson/MangaDownloader-iOS)", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw MangaAppError.serverResponse
+        }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+}
+
+// MARK: - API models and local library
+
+private struct MangaDetail: Decodable {
+    struct DataObject: Decodable {
+        struct Attributes: Decodable {
+            let title: [String: String]
+            let description: [String: String]
+            let availableTranslatedLanguages: [String]
+        }
+        let id: String
+        let attributes: Attributes
+        let relationships: [Relationship]
+    }
+    let data: DataObject
+}
+private struct Relationship: Decodable { let id: String; let type: String }
+private struct ChapterLookup: Decodable {
+    struct DataObject: Decodable { let relationships: [Relationship] }
+    let data: DataObject
+}
+private struct CoverDetail: Decodable {
+    struct DataObject: Decodable {
+        struct Attributes: Decodable { let fileName: String? }
+        let attributes: Attributes
+    }
+    let data: DataObject
+}
+private struct ChapterFeed: Decodable {
+    struct Item: Decodable {
+        struct Attributes: Decodable {
+            let volume: String?
+            let chapter: String?
+            let title: String?
+            let translatedLanguage: String
+            let pages: Int
+            let externalURL: String?
+            enum CodingKeys: String, CodingKey {
+                case volume, chapter, title, pages
+                case translatedLanguage
+                case externalURL = "externalUrl"
+            }
+        }
+        let id: String
+        let attributes: Attributes
+    }
+    let data: [Item]
+}
+private struct AtHomeResponse: Decodable {
+    struct Chapter: Decodable { let hash: String; let data: [String] }
+    let baseURL: String
+    let chapter: Chapter
+    enum CodingKeys: String, CodingKey { case baseURL = "baseUrl"; case chapter }
+}
+
+private struct MangaDexSeries {
+    let id: String
+    let title: String
+    let description: String
+    let coverURL: URL?
+}
+private struct MangaDexChapter: Identifiable {
+    let id: String
+    let number: String
+    let title: String
+    let volume: String?
+    let language: String
+    let pages: Int
+    let externalURL: String?
+    var displayTitle: String {
+        let prefix = number == "?" ? "Chapter" : "Chapter \(number)"
+        return title.isEmpty ? prefix : "\(prefix) · \(title)"
+    }
+}
+private struct LocalChapterRecord: Identifiable, Codable {
+    let id: String
+    let seriesTitle: String
+    let chapterTitle: String
+    let folderName: String
+    let pageFiles: [String]
+}
+
+private final class MangaLibraryStore: ObservableObject {
+    @Published private(set) var records: [LocalChapterRecord] = []
+    private var indexURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("manga-library.json")
+    }
+    init() { reload() }
+    func reload() {
+        guard let data = try? Data(contentsOf: indexURL),
+              let decoded = try? JSONDecoder().decode([LocalChapterRecord].self, from: data) else {
+            records = []
+            return
+        }
+        records = decoded
+    }
+    func add(_ record: LocalChapterRecord) {
+        records.removeAll { $0.id == record.id }
+        records.insert(record, at: 0)
+        save()
+    }
+    func delete(_ record: LocalChapterRecord) {
+        records.removeAll { $0.id == record.id }
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let matches = (try? FileManager.default.contentsOfDirectory(at: documents.appendingPathComponent("MangaLibrary"), includingPropertiesForKeys: nil)) ?? []
+        for seriesFolder in matches {
+            let chapterFolder = seriesFolder.appendingPathComponent(record.id)
+            try? FileManager.default.removeItem(at: chapterFolder)
+        }
+        save()
+    }
+    private func save() {
+        if let data = try? JSONEncoder().encode(records) { try? data.write(to: indexURL, options: .atomic) }
+    }
+}
+
+private struct MangaReaderView: View {
+    let record: LocalChapterRecord
+    @Environment(\.dismiss) private var dismiss
+    @State private var currentPage = 0
+    private var pageURLs: [URL] {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let root = documents.appendingPathComponent("MangaLibrary", isDirectory: true)
+        let matches = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        for series in matches {
+            let folder = series.appendingPathComponent(record.id)
+            if FileManager.default.fileExists(atPath: folder.path) {
+                return record.pageFiles.map { folder.appendingPathComponent($0) }
+            }
+        }
+        return []
+    }
+    var body: some View {
+        NavigationStack {
+            TabView(selection: $currentPage) {
+                ForEach(Array(pageURLs.enumerated()), id: \.offset) { index, url in
+                    Group {
+                        if let image = UIImage(contentsOfFile: url.path) {
+                            Image(uiImage: image).resizable().scaledToFit()
+                        } else {
+                            ContentUnavailableView("Page unavailable", systemImage: "photo")
+                        }
+                    }
+                    .tag(index)
+                    .background(Color.black)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .automatic))
+            .background(Color.black)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Close") { dismiss() }
+                }
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 2) {
+                        Text(record.seriesTitle).font(.headline).lineLimit(1)
+                        Text("\(record.chapterTitle) · \(currentPage + 1)/\(max(pageURLs.count, 1))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
+private enum MangaAppError: LocalizedError {
+    case invalidURL, serverResponse, noPages, downloadFailed
+    var errorDescription: String? {
+        switch self {
+        case .invalidURL: return "Please enter a valid MangaDex series or chapter URL."
+        case .serverResponse: return "MangaDex returned an unexpected response. Please try again later."
+        case .noPages: return "This chapter does not contain downloadable pages."
+        case .downloadFailed: return "A page could not be downloaded. Check your connection and try again."
+        }
     }
 }
