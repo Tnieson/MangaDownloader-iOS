@@ -46,7 +46,8 @@ See [EXTENSION_API_COMPATIBILITY.md](EXTENSION_API_COMPATIBILITY.md) for the det
 - [x] Add a fixture JAR built from source during CI; no binary fixture is committed.
 - [x] Corrected manifest fixture and host metadata handling passed the separate CI job: [run 5](https://github.com/Tnieson/MangaDownloader-iOS/actions/runs/48939469364).
 - [x] Add a separate GitHub Actions job so host tests do not invoke the IPA workflow.
-- [x] First GitHub Actions run passed: [run 1](https://github.com/Tnieson/MangaDownloader-iOS/actions/runs/48939165698).
+- [x] Fixture and Mihon entry-point ABI tests pass in CI: [latest passing host test](https://github.com/Tnieson/MangaDownloader-iOS/actions/runs/48939756388).
+- [x] Verify the extension fixture classes are loaded from the test JAR rather than the host test classpath.
 - [x] Add a reflection adapter for the public Mihon `Source` / `SourceFactory` binary names, with test-only ABI-shaped fixtures for direct source and legacy factory entry points.
 - [ ] Replace test-only stand-in interfaces with actual pinned Mihon/Keiyoushi API artifacts and load a real generated Keiyoushi entry point. The current tests are ABI-shape tests only.
 
