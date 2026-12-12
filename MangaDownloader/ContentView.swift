@@ -469,27 +469,32 @@ struct ContentView: View {
 
     private func downloadSelectedChapters() async {
         guard let manga else { return }
-        let selected = chapters.filter { selectedChapterIDs.contains($0.id) && $0.externalURL == nil }
+        let requested = chapters.filter { selectedChapterIDs.contains($0.id) }
+        let selected = requested.filter { $0.externalURL == nil && $0.pages > 0 }
+        let skipped = requested.count - selected.count
         guard !selected.isEmpty else {
-            errorMessage = "The selected chapters are hosted externally or contain no downloadable pages."
+            errorMessage = "None of the selected chapters can be downloaded directly. Chapters hosted by external websites are not supported yet."
             return
         }
         isDownloading = true
         downloadProgress = 0
-        var completed = 0
+        var finished = 0
         for chapter in selected {
             do {
                 let record = try await service.download(chapter: chapter, series: manga)
                 library.add(record)
-                completed += 1
                 activity.insert("Saved \(manga.title) · \(chapter.displayTitle)", at: 0)
             } catch {
                 activity.insert("Failed \(chapter.displayTitle): \(error.localizedDescription)", at: 0)
             }
-            downloadProgress = Double(completed) / Double(selected.count)
+            finished += 1
+            downloadProgress = Double(finished) / Double(selected.count)
+        }
+        if skipped > 0 {
+            activity.insert("Skipped \(skipped) externally hosted or empty chapter(s)", at: 0)
         }
         isDownloading = false
-        selectedChapterIDs.subtract(Set(selected.map(\.id)))
+        selectedChapterIDs.subtract(Set(requested.map(\.id)))
         selectedTab = 2
     }
 
@@ -577,23 +582,39 @@ private struct MangaDexService {
         let feed: AtHomeResponse = try await get("/at-home/server/\(chapter.id)")
         let names = feed.chapter.data
         guard !names.isEmpty else { throw MangaAppError.noPages }
+
         let folder = try libraryFolder(series: series, chapter: chapter)
+        // A failed retry must never leave an incomplete chapter that looks fully downloaded.
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
         var saved: [String] = []
-        for (index, name) in names.enumerated() {
-            let url = URL(string: feed.baseURL + "/data/" + feed.chapter.hash + "/" + name)!
-            var request = URLRequest(url: url)
-            request.setValue("Manga Downloader iOS", forHTTPHeaderField: "User-Agent")
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw MangaAppError.downloadFailed }
-            let filename = String(format: "%03d", index + 1) + "-" + URL(fileURLWithPath: name).lastPathComponent
-            try data.write(to: folder.appendingPathComponent(filename), options: .atomic)
-            saved.append(filename)
+        do {
+            for (index, name) in names.enumerated() {
+                guard let url = URL(string: feed.baseURL + "/data/" + feed.chapter.hash + "/" + name) else {
+                    throw MangaAppError.downloadFailed
+                }
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 45
+                request.setValue("Manga Downloader iOS", forHTTPHeaderField: "User-Agent")
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse, http.statusCode == 200, !data.isEmpty else {
+                    throw MangaAppError.downloadFailed
+                }
+                let filename = String(format: "%03d", index + 1) + "-" + URL(fileURLWithPath: name).lastPathComponent
+                try data.write(to: folder.appendingPathComponent(filename), options: .atomic)
+                saved.append(filename)
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            throw error
         }
+
         return LocalChapterRecord(
             id: chapter.id,
             seriesTitle: series.title,
             chapterTitle: chapter.displayTitle,
-            folderName: folder.lastPathComponent + "-" + chapter.id,
+            folderName: folder.lastPathComponent,
             pageFiles: saved
         )
     }
@@ -609,11 +630,13 @@ private struct MangaDexService {
     }
 
     private func get<T: Decodable>(_ path: String) async throws -> T {
-        try await request(base.appendingPathComponent(path))
+        let cleanPath = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return try await request(base.appendingPathComponent(cleanPath))
     }
 
     private func request<T: Decodable>(_ url: URL) async throws -> T {
         var request = URLRequest(url: url)
+        request.timeoutInterval = 30
         request.setValue("Manga Downloader iOS (+https://github.com/Tnieson/MangaDownloader-iOS)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -727,10 +750,13 @@ private final class MangaLibraryStore: ObservableObject {
     func delete(_ record: LocalChapterRecord) {
         records.removeAll { $0.id == record.id }
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let matches = (try? FileManager.default.contentsOfDirectory(at: documents.appendingPathComponent("MangaLibrary"), includingPropertiesForKeys: nil)) ?? []
+        let root = documents.appendingPathComponent("MangaLibrary", isDirectory: true)
+        let matches = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         for seriesFolder in matches {
-            let chapterFolder = seriesFolder.appendingPathComponent(record.id)
-            try? FileManager.default.removeItem(at: chapterFolder)
+            let chapterFolder = seriesFolder.appendingPathComponent(record.id, isDirectory: true)
+            if FileManager.default.fileExists(atPath: chapterFolder.path) {
+                try? FileManager.default.removeItem(at: chapterFolder)
+            }
         }
         save()
     }
