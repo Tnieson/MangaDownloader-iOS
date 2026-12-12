@@ -8,7 +8,9 @@ struct MangaNativeDiscoveryView: View {
 
     @State private var adapterRegistry = MangaSourceAdapterRegistry()
     @State private var sources: [NyoraAvailableSource] = []
-    @State private var selectedSourceID = ""
+    @AppStorage("manga.native.selectedSourceID") private var selectedSourceID = ""
+    @State private var showingSourcePicker = false
+    @State private var sourceFilter = ""
     @State private var query = "One Piece"
     @State private var results: [MangaCatalogEntry] = []
     @State private var selectedManga: MangaCatalogEntry?
@@ -35,6 +37,16 @@ struct MangaNativeDiscoveryView: View {
         return preferred.isEmpty ? Array(sources.prefix(3)) : preferred
     }
 
+    private var filteredSources: [NyoraAvailableSource] {
+        let term = sourceFilter.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return sources }
+        return sources.filter {
+            $0.name.localizedCaseInsensitiveContains(term)
+                || $0.id.localizedCaseInsensitiveContains(term)
+                || $0.language.localizedCaseInsensitiveContains(term)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -56,6 +68,9 @@ struct MangaNativeDiscoveryView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Color(uiColor: .systemBackground))
+        .sheet(isPresented: $showingSourcePicker) {
+            sourcePicker
+        }
         .task { await loadSources() }
     }
 
@@ -101,33 +116,9 @@ struct MangaNativeDiscoveryView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
-                Menu {
-                    Button {
-                        selectedSourceID = "all"
-                        results = []
-                        errorMessage = nil
-                        Task { await search() }
-                    } label: {
-                        if selectedSourceID == "all" {
-                            Label("All preferred sources", systemImage: "checkmark")
-                        } else {
-                            Text("All preferred sources")
-                        }
-                    }
-                    ForEach(sources) { source in
-                        Button {
-                            selectedSourceID = source.id
-                            results = []
-                            errorMessage = nil
-                            Task { await search() }
-                        } label: {
-                            if source.id == selectedSourceID {
-                                Label(source.name + languageSuffix(source), systemImage: "checkmark")
-                            } else {
-                                Text(source.name + languageSuffix(source))
-                            }
-                        }
-                    }
+                Button {
+                    sourceFilter = ""
+                    showingSourcePicker = true
                 } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
@@ -145,6 +136,7 @@ struct MangaNativeDiscoveryView: View {
                     .padding(13)
                     .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
                 }
+                .buttonStyle(.plain)
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.secondary)
@@ -178,6 +170,63 @@ struct MangaNativeDiscoveryView: View {
     }
 
     @ViewBuilder
+    private var sourcePicker: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button {
+                        selectedSourceID = "all"
+                        showingSourcePicker = false
+                        Task { await search() }
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("All preferred sources").font(.body.weight(.semibold))
+                                Text(preferredSources.map(\.name).joined(separator: ", "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
+                            Spacer()
+                            if selectedSourceID == "all" {
+                                Image(systemName: "checkmark").foregroundStyle(.tint)
+                            }
+                        }
+                    }
+                }
+                Section("Available sources") {
+                    ForEach(filteredSources) { source in
+                        Button {
+                            selectedSourceID = source.id
+                            showingSourcePicker = false
+                            Task { await search() }
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(source.name).foregroundStyle(.primary)
+                                    Text([source.language.uppercased(), source.id].filter { !$0.isEmpty }.joined(separator: " · "))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if selectedSourceID == source.id {
+                                    Image(systemName: "checkmark").foregroundStyle(.tint)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .searchable(text: $sourceFilter, prompt: "Find a source")
+            .navigationTitle("Reader Sources")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showingSourcePicker = false }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
     private var resultsPanel: some View {
         if let errorMessage {
             ContentUnavailableView("Unable to search", systemImage: "wifi.exclamationmark", description: Text(errorMessage))
