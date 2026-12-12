@@ -39,10 +39,17 @@ struct MangaNativeDiscoveryView: View {
     /// A repository provider can use the existing native connector only when the
     /// helper catalogue exposes the same source name. This does not execute its APK.
     private var bridgedRepositorySources: [KeiyoushiNativeSourceMatch] {
-        enabledRepositoryProviders.compactMap { provider in
-            // One Piece Fans has a small public JSON API. Its upstream Keiyoushi
-            // implementation is mirrored by a native Swift adapter below.
-            if provider.packageName == "eu.kanade.tachiyomi.extension.all.onepiecefans" {
+        // One Piece Fans has a native iOS adapter, so it is available as soon as
+        // the repository metadata is loaded; it does not depend on the Android
+        // extension's per-provider enable toggle.
+        let nativeProviders = repositoryProviders.filter {
+            $0.packageName.caseInsensitiveCompare("eu.kanade.tachiyomi.extension.all.onepiecefans") == .orderedSame
+        }
+        let otherEnabledProviders = enabledRepositoryProviders.filter {
+            $0.packageName.caseInsensitiveCompare("eu.kanade.tachiyomi.extension.all.onepiecefans") != .orderedSame
+        }
+        return (nativeProviders + otherEnabledProviders).compactMap { provider in
+            if provider.packageName.caseInsensitiveCompare("eu.kanade.tachiyomi.extension.all.onepiecefans") == .orderedSame {
                 let nativeSource = NyoraAvailableSource(
                     id: provider.id,
                     name: provider.name,
@@ -474,8 +481,8 @@ struct MangaNativeDiscoveryView: View {
         if let existing = adapterRegistry.adapter(for: sourceID) {
             return existing
         }
-        if let provider = enabledRepositoryProviders.first(where: { $0.id == sourceID }),
-           provider.packageName == "eu.kanade.tachiyomi.extension.all.onepiecefans" {
+        if let provider = repositoryProviders.first(where: { $0.id == sourceID }),
+           provider.packageName.caseInsensitiveCompare("eu.kanade.tachiyomi.extension.all.onepiecefans") == .orderedSame {
             let created = OnePieceFansSourceAdapter(
                 sourceID: sourceID,
                 displayName: provider.name,
@@ -517,8 +524,7 @@ struct MangaNativeDiscoveryView: View {
     }
     private func loadRepositoryProviders() async {
         guard let repoURL = URL(string: repositoryURL),
-              repoURL.scheme == "https",
-              !enabledSourcesStorage.isEmpty else {
+              repoURL.scheme == "https" else {
             repositoryProviders = []
             return
         }
