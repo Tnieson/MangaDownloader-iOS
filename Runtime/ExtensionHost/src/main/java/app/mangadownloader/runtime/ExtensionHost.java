@@ -58,6 +58,7 @@ public final class ExtensionHost {
                     if (page < 1) throw new IllegalArgumentException("Search page must be a positive integer.");
                 }
                 List<String> titles;
+                Map<String, Object> searchPage = null;
                 if (item.fixtureExtension != null) {
                     titles = item.fixtureExtension.search(query);
                 } else {
@@ -80,14 +81,48 @@ public final class ExtensionHost {
                             );
                         }
                     }
-                    titles = searchMihonSource(item.mihonSourceInstances.get(sourceIndex), query, page);
+                    searchPage = searchMihonSource(item.mihonSourceInstances.get(sourceIndex), query, page);
+                    Object mangaValue = searchPage.get("mangas");
+                    if (!(mangaValue instanceof List<?>)) {
+                        throw new IllegalStateException("Mihon search result did not contain a manga list.");
+                    }
+                    titles = new ArrayList<String>();
+                    for (Object manga : (List<?>) mangaValue) {
+                        if (manga instanceof Map<?, ?>) {
+                            Object title = ((Map<?, ?>) manga).get("title");
+                            if (title != null) titles.add(String.valueOf(title));
+                        }
+                    }
                 }
                 StringBuilder result = new StringBuilder("{\"ok\":true,\"items\":[");
                 for (int i = 0; i < titles.size(); i++) {
                     if (i > 0) result.append(',');
                     result.append(MiniJson.quote(titles.get(i)));
                 }
-                return result.append("]}").toString();
+                result.append(']');
+                if (searchPage != null) {
+                    result.append(",\"mangas\":[");
+                    List<?> mangas = (List<?>) searchPage.get("mangas");
+                    for (int i = 0; i < mangas.size(); i++) {
+                        if (i > 0) result.append(',');
+                        Object record = mangas.get(i);
+                        if (!(record instanceof Map<?, ?>)) {
+                            throw new IllegalStateException("Mihon search returned an invalid manga record.");
+                        }
+                        Map<?, ?> manga = (Map<?, ?>) record;
+                        result.append("{\"title\":").append(jsonValue(manga.get("title")))
+                            .append(",\"url\":").append(jsonValue(manga.get("url")))
+                            .append(",\"thumbnailUrl\":").append(jsonValue(manga.get("thumbnailUrl")))
+                            .append(",\"author\":").append(jsonValue(manga.get("author")))
+                            .append(",\"artist\":").append(jsonValue(manga.get("artist")))
+                            .append(",\"description\":").append(jsonValue(manga.get("description")))
+                            .append(",\"genre\":").append(jsonValue(manga.get("genre")))
+                            .append(",\"status\":").append(jsonValue(manga.get("status"))).append('}');
+                    }
+                    result.append("],\"hasNextPage\":")
+                        .append(Boolean.TRUE.equals(searchPage.get("hasNextPage")));
+                }
+                return result.append('}').toString();
             }
             if ("unloadExtension".equals(action)) return unload(required(fields, "extensionId"));
             throw new IllegalArgumentException("Unsupported host action: " + action);
@@ -100,7 +135,7 @@ public final class ExtensionHost {
         }
     }
 
-    private static List<String> searchMihonSource(Object source, String query, int page) throws Exception {
+    private static Map<String, Object> searchMihonSource(Object source, String query, int page) throws Exception {
         ClassLoader hostLoader = ExtensionHost.class.getClassLoader();
         final Class<?> sourceApi;
         final Class<?> bridge;
@@ -113,16 +148,20 @@ public final class ExtensionHost {
             );
         }
 
-        Method search = bridge.getMethod("searchTitles", sourceApi, String.class, Integer.TYPE);
+        Method search = bridge.getMethod("searchMangaPage", sourceApi, String.class, Integer.TYPE);
         Object result = search.invoke(null, source, query, Integer.valueOf(page));
-        if (!(result instanceof List<?>)) {
-            throw new IllegalStateException("Mihon coroutine bridge returned an invalid search result.");
+        if (!(result instanceof Map<?, ?>)) {
+            throw new IllegalStateException("Mihon coroutine bridge returned an invalid search page.");
         }
-        List<String> titles = new ArrayList<String>();
-        for (Object item : (List<?>) result) {
-            if (item != null) titles.add(String.valueOf(item));
+        Map<String, Object> normalized = new LinkedHashMap<String, Object>();
+        for (Map.Entry<?, ?> entry : ((Map<?, ?>) result).entrySet()) {
+            if (entry.getKey() != null) normalized.put(String.valueOf(entry.getKey()), entry.getValue());
         }
-        return titles;
+        return normalized;
+    }
+
+    private static String jsonValue(Object value) {
+        return value == null ? "null" : MiniJson.quote(String.valueOf(value));
     }
 
     private static String load(String jarPath) throws Exception {
