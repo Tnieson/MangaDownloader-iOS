@@ -1197,6 +1197,8 @@ private struct BookSpread {
 private struct MangaReaderView: View {
     let record: LocalChapterRecord
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var currentPage = 0
 
     private var pageURLs: [URL] {
@@ -1214,49 +1216,77 @@ private struct MangaReaderView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width >= 620
+            // Use the shape of the available window: Duo is regular in both size classes
+            // when unfolded, but portrait reading remains a single full-screen page.
+            let wide = horizontalSizeClass == .regular && geometry.size.width > geometry.size.height
             let spreads = makeSpreads(pages: pageURLs, wide: wide)
             ZStack {
                 Color.black.ignoresSafeArea()
-                BookPageCurlView(spreads: spreads, wide: wide, currentPage: $currentPage)
-                    .id(wide)
-                    .ignoresSafeArea()
-                VStack {
-                    HStack {
-                        Button("Close") { dismiss() }
-                            .font(.headline)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background(.ultraThinMaterial, in: Capsule())
-                        Spacer()
-                        Text(record.chapterTitle)
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                            .background(.ultraThinMaterial, in: Capsule())
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.top, 8)
-                    Spacer()
-                    HStack {
-                        Text(record.seriesTitle)
-                        Spacer()
-                        Text("\(min(currentPage + 1, max(spreads.count, 1)))/\(max(spreads.count, 1)) spreads")
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.8))
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
+                if !spreads.isEmpty {
+                    BookPageCurlView(spreads: spreads, wide: wide, currentPage: $currentPage)
+                        .id(wide)
+                        .ignoresSafeArea()
+                } else {
+                    ContentUnavailableView("No readable pages", systemImage: "book.closed", description: Text("This chapter does not contain any pages."))
+                        .foregroundStyle(.white)
                 }
+                VStack(spacing: 0) {
+                    HStack {
+                        Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40) }
+                            .background(.ultraThinMaterial, in: Circle())
+                            .accessibilityLabel("Close reader")
+                        Spacer()
+                        Text(record.chapterTitle).font(.caption.weight(.semibold)).lineLimit(1)
+                            .padding(.horizontal, 12).padding(.vertical, 9)
+                            .background(.ultraThinMaterial, in: Capsule())
+                    }
+                    Spacer(minLength: 12)
+                    readerFooter(seriesTitle: record.seriesTitle, spreads: spreads, wide: wide)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: wide) { oldValue, newValue in
+                let page = oldValue ? (currentPage == 0 ? 0 : currentPage * 2 - 1) : (currentPage == 0 ? 0 : (currentPage + 1) / 2)
+                currentPage = min(page, max(pageURLs.count - 1, 0))
+            }
         }
         .background(Color.black)
         .preferredColorScheme(.dark)
         .statusBarHidden(true)
     }
 
+    private func readerFooter(seriesTitle: String, spreads: [BookSpread], wide: Bool) -> some View {
+        VStack(spacing: 8) {
+            HStack {
+                Text(seriesTitle).lineLimit(1)
+                Spacer()
+                Text("\(wide ? "Spread" : "Page") \(spreads.isEmpty ? 0 : min(currentPage + 1, spreads.count)) of \(spreads.count)")
+                    .monospacedDigit()
+            }
+            .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.85))
+            HStack(spacing: 10) {
+                Button { currentPage = max(0, currentPage - 1) } label: {
+                    Image(systemName: "chevron.left").font(.headline).frame(width: 34, height: 34)
+                }
+                .disabled(currentPage <= 0)
+                Slider(value: Binding(
+                    get: { Double(min(currentPage, max(spreads.count - 1, 0))) },
+                    set: { currentPage = Int($0.rounded()) }
+                ), in: 0...Double(max(spreads.count - 1, 0)), step: 1)
+                .tint(.white)
+                .disabled(spreads.count <= 1)
+                Button { currentPage = min(currentPage + 1, max(spreads.count - 1, 0)) } label: {
+                    Image(systemName: "chevron.right").font(.headline).frame(width: 34, height: 34)
+                }
+                .disabled(currentPage >= spreads.count - 1)
+            }
+            .foregroundStyle(.white)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+    }
     private func makeSpreads(pages: [URL], wide: Bool) -> [BookSpread] {
         guard !pages.isEmpty else { return [] }
         if !wide {
@@ -1283,6 +1313,8 @@ private struct OnlineReaderRequest: Identifiable {
 private struct OnlineMangaReaderView: View {
     let request: OnlineReaderRequest
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var pageURLs: [URL] = []
     @State private var currentPage = 0
     @State private var isLoading = true
@@ -1290,7 +1322,7 @@ private struct OnlineMangaReaderView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width >= 620
+            let wide = horizontalSizeClass == .regular && geometry.size.width > geometry.size.height
             let spreads = makeSpreads(pages: pageURLs, wide: wide)
             ZStack {
                 Color.black.ignoresSafeArea()
@@ -1307,30 +1339,27 @@ private struct OnlineMangaReaderView: View {
                     ContentUnavailableView("Unable to load chapter", systemImage: "wifi.exclamationmark", description: Text(errorMessage ?? "Please try again."))
                         .foregroundStyle(.white)
                 }
-                VStack {
+                VStack(spacing: 0) {
                     HStack {
-                        Button("Close") { dismiss() }
-                            .font(.headline)
-                            .padding(.horizontal, 14).padding(.vertical, 9)
-                            .background(.ultraThinMaterial, in: Capsule())
+                        Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40) }
+                            .background(.ultraThinMaterial, in: Circle())
+                            .accessibilityLabel("Close reader")
                         Spacer()
-                        Text(request.chapter.displayTitle)
-                            .font(.caption.weight(.semibold)).lineLimit(1)
+                        Text(request.chapter.displayTitle).font(.caption.weight(.semibold)).lineLimit(1)
                             .padding(.horizontal, 12).padding(.vertical, 9)
                             .background(.ultraThinMaterial, in: Capsule())
                     }
-                    .padding(.horizontal, 14).padding(.top, 8)
-                    Spacer()
-                    HStack {
-                        Text(request.series.title).lineLimit(1)
-                        Spacer()
-                        Text(spreads.isEmpty ? "—" : "\(min(currentPage + 1, spreads.count))/\(spreads.count)")
-                    }
-                    .font(.caption).foregroundStyle(.white.opacity(0.8))
-                    .padding(.horizontal, 16).padding(.bottom, 8)
+                    Spacer(minLength: 12)
+                    readerFooter(spreads: spreads, wide: wide)
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: wide) { oldValue, newValue in
+                let page = oldValue ? (currentPage == 0 ? 0 : currentPage * 2 - 1) : (currentPage == 0 ? 0 : (currentPage + 1) / 2)
+                currentPage = min(page, max(pageURLs.count - 1, 0))
+            }
         }
         .background(Color.black)
         .preferredColorScheme(.dark)
@@ -1338,6 +1367,36 @@ private struct OnlineMangaReaderView: View {
         .task { await loadPages() }
     }
 
+    private func readerFooter(spreads: [BookSpread], wide: Bool) -> some View {
+        VStack(spacing: 8) {
+            HStack {
+                Text(request.series.title).lineLimit(1)
+                Spacer()
+                Text("\(wide ? "Spread" : "Page") \(spreads.isEmpty ? 0 : min(currentPage + 1, spreads.count)) of \(spreads.count)")
+                    .monospacedDigit()
+            }
+            .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.85))
+            HStack(spacing: 10) {
+                Button { currentPage = max(0, currentPage - 1) } label: {
+                    Image(systemName: "chevron.left").font(.headline).frame(width: 34, height: 34)
+                }
+                .disabled(currentPage <= 0)
+                Slider(value: Binding(
+                    get: { Double(min(currentPage, max(spreads.count - 1, 0))) },
+                    set: { currentPage = Int($0.rounded()) }
+                ), in: 0...Double(max(spreads.count - 1, 0)), step: 1)
+                .tint(.white)
+                .disabled(spreads.count <= 1)
+                Button { currentPage = min(currentPage + 1, max(spreads.count - 1, 0)) } label: {
+                    Image(systemName: "chevron.right").font(.headline).frame(width: 34, height: 34)
+                }
+                .disabled(currentPage >= spreads.count - 1)
+            }
+            .foregroundStyle(.white)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+    }
     private func loadPages() async {
         do {
             pageURLs = try await MangaDexService().pageURLs(for: request.chapter)
