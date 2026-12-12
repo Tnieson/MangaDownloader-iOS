@@ -149,10 +149,23 @@ struct NyoraHelperService: Sendable {
             var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
             components.path = raw.components(separatedBy: "?").first ?? "/image"
             components.percentEncodedQuery = raw.components(separatedBy: "?").dropFirst().joined(separator: "?")
+            if !headers.isEmpty, !(components.percentEncodedQuery?.contains("h=") ?? false) {
+                var items = components.queryItems ?? []
+                items.append(contentsOf: headers.map { URLQueryItem(name: "h", value: "\($0.key):\($0.value)") })
+                components.queryItems = items
+            }
             return components.url
         }
         if let url = URL(string: raw), url.path.contains("/image"), url.query?.contains("u=") == true {
-            return url
+            var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
+            components.path = url.path
+            components.percentEncodedQuery = url.percentEncodedQuery
+            if headers.isEmpty == false, !(url.query?.contains("h=") ?? false) {
+                var items = components.queryItems ?? []
+                items.append(contentsOf: headers.map { URLQueryItem(name: "h", value: "\($0.key):\($0.value)") })
+                components.queryItems = items
+            }
+            return components.url
         }
         guard let sourceURL = URL(string: raw.hasPrefix("//") ? "https:" + raw : raw),
               let scheme = sourceURL.scheme?.lowercased(),
