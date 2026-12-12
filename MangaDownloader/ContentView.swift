@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @StateObject private var library = MangaLibraryStore()
     @StateObject private var sourceStore = MangaSourceStore()
     @State private var mangaURL = ""
@@ -35,7 +36,7 @@ struct ContentView: View {
         GeometryReader { geometry in
             // Size classes describe the actual app window, unlike device orientation.
             // The Duo's inner display can be regular-width in either portrait or landscape.
-            let usesExpandedNavigation = horizontalSizeClass == .regular
+            let usesExpandedNavigation = horizontalSizeClass == .regular && verticalSizeClass == .regular
             let sidebarWidth = min(max(geometry.size.width * 0.25, 232), 340)
             Group {
                 if usesExpandedNavigation {
@@ -158,8 +159,18 @@ struct ContentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if let manga {
-                    seriesDetails(manga)
-                    chapterPanel
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .top, spacing: 18) {
+                            seriesDetails(manga)
+                                .frame(minWidth: 260, maxWidth: 340, alignment: .top)
+                            chapterPanel
+                                .frame(minWidth: 420, maxWidth: .infinity, alignment: .top)
+                        }
+                        VStack(alignment: .leading, spacing: 20) {
+                            seriesDetails(manga)
+                            chapterPanel
+                        }
+                    }
                 } else {
                     HStack(alignment: .center) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -177,12 +188,10 @@ struct ContentView: View {
                         }
                         .accessibilityLabel("Manage sources")
                     }
-
                     MangaDiscoveryView(isEnabled: sourceStore.sources.first(where: { $0.id == "mangadex" })?.isEnabled ?? true) { selectedURL in
                         mangaURL = selectedURL
                         Task { await loadManga() }
                     }
-
                     if !isLoading {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack {
@@ -195,9 +204,7 @@ struct ContentView: View {
                                 HStack(spacing: 10) {
                                     ForEach(sourceStore.enabledSources.filter { $0.id != "mangadex" }) { source in
                                         Button {
-                                            if let url = URL(string: source.website) {
-                                                webSource = WebSource(url: url)
-                                            }
+                                            if let url = URL(string: source.website) { webSource = WebSource(url: url) }
                                         } label: {
                                             VStack(alignment: .leading, spacing: 8) {
                                                 Image(systemName: "book.closed.fill")
@@ -216,7 +223,6 @@ struct ContentView: View {
                             }
                         }
                     }
-
                     HStack {
                         Spacer()
                         Link("Catalog powered by MangaDex", destination: URL(string: "https://mangadex.org")!)
@@ -232,7 +238,6 @@ struct ContentView: View {
         }
         .background(Color(uiColor: .systemBackground))
     }
-
     private var urlPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Manga URL", systemImage: "link")
@@ -396,6 +401,13 @@ struct ContentView: View {
         return chapters.filter { !Set($0.groupNames).isDisjoint(with: selectedGroups) }
     }
 
+    private var chapterGridColumns: [GridItem] {
+        if horizontalSizeClass == .regular && verticalSizeClass == .regular {
+            return [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+        }
+        return [GridItem(.flexible())]
+    }
+
     private var chapterPanel: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 10) {
@@ -412,11 +424,8 @@ struct ContentView: View {
                     }
                     ForEach(availableGroups, id: \.self) { group in
                         Button {
-                            if selectedGroups.contains(group) {
-                                selectedGroups.remove(group)
-                            } else {
-                                selectedGroups.insert(group)
-                            }
+                            if selectedGroups.contains(group) { selectedGroups.remove(group) }
+                            else { selectedGroups.insert(group) }
                             selectedChapterIDs = Set(visibleChapters.filter { $0.isDownloadable }.map(\.id))
                         } label: {
                             Label(group, systemImage: selectedGroups.isEmpty || selectedGroups.contains(group) ? "checkmark.circle.fill" : "circle")
@@ -432,62 +441,56 @@ struct ContentView: View {
             }
             .buttonStyle(.borderless)
             .disabled(isDownloading)
-
             if visibleChapters.isEmpty {
                 ContentUnavailableView("No chapters found", systemImage: "text.book.closed", description: Text("Try another group or language."))
             } else {
-                LazyVStack(spacing: 0) {
+                LazyVGrid(columns: chapterGridColumns, alignment: .leading, spacing: 10) {
                     ForEach(visibleChapters) { chapter in
-                        Button {
-                            if let external = chapter.externalURL, let url = URL(string: external) {
-                                webSource = WebSource(url: url)
-                                activity.insert("Opened external chapter: \(chapter.displayTitle)", at: 0)
-                            } else if selectedChapterIDs.contains(chapter.id) {
-                                selectedChapterIDs.remove(chapter.id)
-                            } else {
-                                selectedChapterIDs.insert(chapter.id)
-                            }
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: chapter.isDownloadable ? (selectedChapterIDs.contains(chapter.id) ? "checkmark.circle.fill" : "circle") : "minus.circle")
-                                    .font(.title3)
-                                    .foregroundStyle(chapter.isDownloadable && selectedChapterIDs.contains(chapter.id) ? Color.accentColor : Color.secondary)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(chapter.displayTitle).font(.body.weight(.medium)).foregroundStyle(.primary)
-                                    Text([chapter.volume.map { "Vol. \($0)" }, chapter.language.uppercased(), "\(chapter.pages) pages", chapter.groupNames.isEmpty ? nil : chapter.groupNames.joined(separator: ", "), chapter.externalURL == nil ? nil : "External source"].compactMap { $0 }.joined(separator: " · "))
-                                        .font(.caption).foregroundStyle(.secondary)
-                                        .lineLimit(2)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Button {
+                                if let external = chapter.externalURL, let url = URL(string: external) {
+                                    webSource = WebSource(url: url)
+                                    activity.insert("Opened external chapter: \(chapter.displayTitle)", at: 0)
+                                } else if selectedChapterIDs.contains(chapter.id) {
+                                    selectedChapterIDs.remove(chapter.id)
+                                } else {
+                                    selectedChapterIDs.insert(chapter.id)
                                 }
-                                Spacer()
-                                if chapter.externalURL != nil {
-                                    Image(systemName: "link").font(.caption).foregroundStyle(.secondary)
+                            } label: {
+                                HStack(alignment: .top, spacing: 10) {
+                                    Image(systemName: chapter.isDownloadable ? (selectedChapterIDs.contains(chapter.id) ? "checkmark.circle.fill" : "circle") : "minus.circle")
+                                        .font(.title3)
+                                        .foregroundStyle(chapter.isDownloadable && selectedChapterIDs.contains(chapter.id) ? Color.accentColor : Color.secondary)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(chapter.displayTitle).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                                        Text([chapter.volume.map { "Vol. \($0)" }, chapter.language.uppercased(), "\(chapter.pages) pages", chapter.groupNames.isEmpty ? nil : chapter.groupNames.joined(separator: ", "), chapter.externalURL == nil ? nil : "External source"].compactMap { $0 }.joined(separator: " · "))
+                                            .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                    }
+                                    Spacer(minLength: 0)
+                                    if chapter.externalURL != nil { Image(systemName: "link").font(.caption).foregroundStyle(.secondary) }
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
-                            .padding(.vertical, 12)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(isDownloading || (!chapter.isDownloadable && chapter.externalURL == nil))
-                        if chapter.isDownloadable, let series = manga {
-                            HStack {
-                                Spacer()
-                                Button {
-                                    onlineReader = OnlineReaderRequest(series: series, chapter: chapter)
-                                } label: {
+                            .buttonStyle(.plain)
+                            .disabled(isDownloading || (!chapter.isDownloadable && chapter.externalURL == nil))
+                            if chapter.isDownloadable, let series = manga {
+                                Button { onlineReader = OnlineReaderRequest(series: series, chapter: chapter) } label: {
                                     Label("Read", systemImage: "book.pages")
                                         .font(.caption.weight(.semibold))
+                                        .frame(maxWidth: .infinity)
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .tint(.red)
                                 .disabled(isDownloading)
                             }
-                            .padding(.bottom, 8)
                         }
-                        if chapter.id != visibleChapters.last?.id { Divider() }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 12))
                     }
                 }
             }
-
             if isDownloading {
                 VStack(alignment: .leading, spacing: 8) {
                     ProgressView(value: downloadProgress)
@@ -495,19 +498,14 @@ struct ContentView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-
-            Button {
-                Task { await downloadSelectedChapters() }
-            } label: {
+            Button { Task { await downloadSelectedChapters() } } label: {
                 HStack {
                     if isDownloading { ProgressView().tint(.white) }
                     Text(isDownloading ? "Downloading…" : "Download \(selectedChapterIDs.count) chapters")
                     Spacer()
                     Image(systemName: "arrow.down.circle.fill")
                 }
-                .font(.headline)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 15)
+                .font(.headline).padding(.horizontal, 16).padding(.vertical, 15)
                 .foregroundStyle(.white)
                 .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 13))
             }
@@ -516,7 +514,6 @@ struct ContentView: View {
         .padding(18)
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
     }
-
     private var libraryScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -551,6 +548,7 @@ struct ContentView: View {
                         description: Text("Import a ZIP or CBZ manga archive, PDF, or image collection to start reading."))
                         .frame(maxWidth: .infinity, minHeight: 260)
                 } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 240, maximum: 360), spacing: 12)], spacing: 12) {
                     ForEach(library.records) { record in
                         Button { readerRecord = record } label: {
                             HStack(spacing: 14) {
@@ -573,6 +571,7 @@ struct ContentView: View {
                                 library.delete(record)
                             } label: { Label("Delete chapter", systemImage: "trash") }
                         }
+                    }
                     }
                 }
             }
