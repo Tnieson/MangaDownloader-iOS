@@ -24,9 +24,10 @@ struct ReaderPreferencesView: View {
                         Text("Automatic").tag("auto")
                         Text("Single page").tag("single")
                         Text("Double-page spread").tag("double")
+                        Text("Vertical scrolling").tag("vertical")
                     }
                     .pickerStyle(.inline)
-                    Text("Automatic uses a two-page spread when the Duo is unfolded in landscape.")
+                    Text("Automatic uses a two-page spread when the Duo is unfolded in landscape. Vertical scrolling stacks full pages continuously.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
