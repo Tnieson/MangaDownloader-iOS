@@ -44,20 +44,20 @@ public final class OnePieceFansJarIntegrationTest {
         // Probe real entry-point construction in the host, not just JAR metadata.
         // If Android compatibility is missing, preserve the first concrete failure as a diagnostic.
         String loaded = ExtensionHost.dispatch(
-            "{\\"action\\":\\"loadExtension\\",\\"jarPath\\":" +
+            "{\"action\":\"loadExtension\",\"jarPath\":" +
                 MiniJson.quote(jarFile.getAbsolutePath()) + "}"
         );
         System.out.println("One Piece Fans actual host-load probe: " + loaded);
-        if (loaded.contains("\\"ok\\":true")) {
-            String sources = ExtensionHost.dispatch("{\\"action\\":\\"listSources\\"}");
+        if (loaded.contains("\"ok\":true")) {
+            String sources = ExtensionHost.dispatch("{\"action\":\"listSources\"}");
             System.out.println("One Piece Fans source enumeration probe: " + sources);
-            assertContains(sources, "\\"ok\\":true");
+            assertContains(sources, "\"ok\":true");
             String unloaded = ExtensionHost.dispatch(
-                "{\\"action\\":\\"unloadExtension\\",\\"extensionId\\":\\"eu.kanade.tachiyomi.extension.all.onepiecefans\\"}"
+                "{\"action\":\"unloadExtension\",\"extensionId\":\"eu.kanade.tachiyomi.extension.all.onepiecefans\"}"
             );
-            assertContains(unloaded, "\\"ok\\":true");
+            assertContains(unloaded, "\"ok\":true");
         } else {
-            assertContains(loaded, "\\"ok\\":false");
+            assertContains(loaded, "\"ok\":false");
             System.out.println(
                 "Runtime compatibility is not yet proven. The diagnostic above identifies " +
                 "the first missing Android/runtime dependency; metadata verification alone is not execution."
