@@ -10,7 +10,7 @@ struct NyoraAvailableSource: Identifiable, Hashable, Sendable {
     let cloudflareWall: String?
 
     var canUseInNativeReader: Bool {
-        !isAdult && !isBroken && antiBot == nil && cloudflareWall != "B"
+        !isAdult && !isBroken && antiBot == nil && cloudflareWall?.uppercased() != "B"
     }
 }
 
@@ -123,7 +123,8 @@ struct NyoraHelperService: Sendable {
     }
 
     private func get(_ path: String, query: [URLQueryItem]) async throws -> [String: Any] {
-        var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        let cleanPath = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        var components = URLComponents(url: baseURL.appendingPathComponent(cleanPath), resolvingAgainstBaseURL: false)!
         components.queryItems = query
         var request = URLRequest(url: components.url!)
         request.timeoutInterval = 45
