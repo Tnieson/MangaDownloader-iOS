@@ -6,6 +6,9 @@ public final class ExtensionHostSmokeTest {
         assertContains(ExtensionHost.dispatch("{\"action\":\"ping\"}"), "\"ok\":true");
         String inspected = ExtensionHost.dispatch("{\"action\":\"inspectExtension\",\"jarPath\":" + MiniJson.quote(args[0]) + "}");
         assertContains(inspected, "\"packageName\":\"fixture.echo\"");
+        assertContains(inspected, "\"name\":\"Fixture Echo Source\"");
+        assertContains(inspected, "\"version\":\"1.0.0\"");
+        assertContains(inspected, "\"extensionLibrary\":\"1.6\"");
         assertContains(ExtensionHost.dispatch("{\"action\":\"loadExtension\",\"jarPath\":" + MiniJson.quote(args[0]) + "}"), "\"ok\":true");
         assertContains(ExtensionHost.dispatch("{\"action\":\"listSources\"}"), "\"sourceId\":\"fixture-en\"");
         String search = ExtensionHost.dispatch("{\"action\":\"searchManga\",\"extensionId\":\"fixture.echo\",\"query\":\"One Piece\"}");
