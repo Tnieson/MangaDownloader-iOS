@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @StateObject private var library = MangaLibraryStore()
+    @StateObject private var sourceStore = MangaSourceStore()
     @State private var mangaURL = ""
     @State private var selectedTab = 0
     @State private var manga: MangaDexSeries?
@@ -87,6 +88,7 @@ struct ContentView: View {
             navigationButton("Series", icon: "books.vertical.fill", tab: 0)
             navigationButton("Library", icon: "books.vertical", tab: 1)
             navigationButton("Activity", icon: "clock.arrow.circlepath", tab: 2)
+            navigationButton("Settings", icon: "gearshape", tab: 3)
             Spacer()
             Text("Native iPhone edition")
                 .font(.caption)
@@ -134,8 +136,10 @@ struct ContentView: View {
                 seriesScreen
             } else if selectedTab == 1 {
                 libraryScreen
-            } else {
+            } else if selectedTab == 2 {
                 activityScreen
+            } else {
+                MangaSourceManagerView(store: sourceStore)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -498,6 +502,8 @@ struct ContentView: View {
             bottomButton("Library", icon: "books.vertical", tab: 1)
             Spacer()
             bottomButton("Activity", icon: "clock.arrow.circlepath", tab: 2)
+            Spacer()
+            bottomButton("Settings", icon: "gearshape", tab: 3)
         }
         .padding(.horizontal, 20)
         .padding(.top, 10)
