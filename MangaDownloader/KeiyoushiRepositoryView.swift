@@ -8,6 +8,17 @@ struct KeiyoushiRepositoryView: View {
     @State private var searchText = ""
     @State private var selectedLanguage = "all"
     @AppStorage("keiyoushi.repositoryURL") private var repositoryURL = KeiyoushiRepositoryIndex.defaultURL.absoluteString
+    @AppStorage("keiyoushi.enabledPackages") private var enabledPackagesStorage = ""
+
+    private var enabledPackages: Set<String> { Set(enabledPackagesStorage.split(separator: "|").map(String.init)) }
+
+    private func isEnabled(_ item: KeiyoushiExtension) -> Bool { enabledPackages.contains(item.packageName) }
+
+    private func setEnabled(_ enabled: Bool, for item: KeiyoushiExtension) {
+        var values = enabledPackages
+        if enabled { values.insert(item.packageName) } else { values.remove(item.packageName) }
+        enabledPackagesStorage = values.sorted().joined(separator: "|")
+    }
 
     private var languages: [String] {
         let values = Set((index?.extensions ?? []).flatMap { $0.sources.map { $0.language.lowercased() } })
@@ -58,7 +69,7 @@ struct KeiyoushiRepositoryView: View {
                                 }
                             }
                         }
-                        Section("Extensions and providers") {
+                        Section("Extensions and providers · \\(enabledPackages.count) enabled") {
                             ForEach(filteredExtensions) { item in
                                 DisclosureGroup {
                                     ForEach(item.sources) { source in
