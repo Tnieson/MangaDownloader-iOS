@@ -7,7 +7,9 @@ on:
       - extension-runtime-prototype
     paths:
       - "Runtime/ExtensionHost/**"
+      - "Runtime/KeiyoushiApiProbe/**"
       - "scripts/test-extension-host.sh"
+      - "scripts/test-keiyoushi-api.sh"
       - ".github/workflows/extension-runtime-host.yml"
 
 permissions:
@@ -16,7 +18,7 @@ permissions:
 jobs:
   fixture-host:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out prototype branch
         uses: actions/checkout@v4
@@ -27,5 +29,20 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Compile host and run fixture
+      - name: Compile host and run isolated fixtures
         run: bash scripts/test-extension-host.sh
+
+      - name: Check out pinned Keiyoushi API source
+        uses: actions/checkout@v4
+        with:
+          repository: keiyoushi/extensions-source
+          ref: 845bdcac2c4627204cdb13372eeed2b4b30a2386
+          path: .build/keiyoushi-api
+          sparse-checkout: |
+            stub/src/main/java/eu/kanade/tachiyomi/source
+          persist-credentials: false
+
+      - name: Verify actual Keiyoushi API and suspend bridge
+        run: |
+          mvn -version
+          bash scripts/test-keiyoushi-api.sh "$GITHUB_WORKSPACE/.build/keiyoushi-api"
