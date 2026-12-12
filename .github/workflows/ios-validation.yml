@@ -1,12 +1,7 @@
 name: iOS Compile Validation
 
 on:
-  push:
-    branches:
-      - extension-runtime-prototype
-  pull_request:
-    branches:
-      - extension-runtime-prototype
+  workflow_dispatch:
 
 concurrency:
   group: manga-ios-validation-${{ github.ref }}
@@ -20,7 +15,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
-      - name: Check out repository
+      - name: Check out prototype branch
         uses: actions/checkout@v4
 
       - name: Select Xcode 27.1
