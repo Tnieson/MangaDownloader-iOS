@@ -92,7 +92,7 @@ struct MangaDiscoveryView: View {
     private var popularSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             sectionHeading("More to explore", subtitle: "Discover something new")
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 190, maximum: 280), spacing: 14)], spacing: 14) {
                 ForEach(Array(trending.dropFirst(8).prefix(8))) { manga in
                     Button { onSelect("https://mangadex.org/title/\(manga.id)") } label: {
                         HStack(alignment: .top, spacing: 9) {
