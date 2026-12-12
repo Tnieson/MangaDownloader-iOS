@@ -747,14 +747,23 @@ struct ContentView: View {
     private func handleImportedFiles(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
-            guard !urls.isEmpty else { return }
+            guard !urls.isEmpty else {
+                errorMessage = "No files were selected. Choose a ZIP, CBZ, CBR, RAR, PDF, image-based EPUB, or page image and try again."
+                return
+            }
             isProcessingImport = true
-            Task {
+            activity.insert("Starting import of \(urls.count) file(s)…", at: 0)
+            Task { @MainActor in
                 var failures: [String] = []
                 var importedCount = 0
                 for url in urls {
                     do {
-                        let record = try MangaImportService.importFile(from: url)
+                        // Archive extraction and PDF rendering can be expensive. Run the
+                        // file work off the main actor so the picker dismissal never leaves
+                        // the app looking frozen after the user taps its confirmation button.
+                        let record = try await Task.detached(priority: .userInitiated) {
+                            try MangaImportService.importFile(from: url)
+                        }.value
                         library.add(record)
                         importedCount += 1
                         activity.insert("Imported \(record.seriesTitle) · \(record.pageFiles.count) pages", at: 0)
@@ -766,13 +775,17 @@ struct ContentView: View {
                 isProcessingImport = false
                 selectedTab = 1
                 if !failures.isEmpty {
-                    errorMessage = failures.joined(separator: "\n")
+                    errorMessage = (importedCount > 0
+                        ? "Imported \(importedCount) file(s), but some files could not be imported.\n\n"
+                        : "No files were imported.\n\n") + failures.joined(separator: "\n")
                 } else if importedCount > 0 {
-                    activity.insert("Successfully imported \(importedCount) file(s).", at: 0)
+                    let summary = "Successfully imported \(importedCount) file(s). Your manga is ready in Library."
+                    activity.insert(summary, at: 0)
+                    errorMessage = summary
                 }
             }
         case .failure(let error):
-            errorMessage = error.localizedDescription
+            errorMessage = "The Files picker could not provide the selected files: \(error.localizedDescription)"
         }
     }
 
