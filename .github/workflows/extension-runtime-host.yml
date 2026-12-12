@@ -1,0 +1,31 @@
+name: Extension Runtime Host Prototype
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - extension-runtime-prototype
+    paths:
+      - "Runtime/ExtensionHost/**"
+      - "scripts/test-extension-host.sh"
+      - ".github/workflows/extension-runtime-host.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fixture-host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out prototype branch
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Compile host and run fixture
+        run: bash scripts/test-extension-host.sh
