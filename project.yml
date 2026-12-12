@@ -7,6 +7,9 @@ packages:
   ZIPFoundation:
     url: https://github.com/weichsel/ZIPFoundation.git
     from: 0.9.19
+  Unrar:
+    url: https://github.com/mtgto/Unrar.swift.git
+    from: 0.1.0
 targets:
   MangaDownloader:
     type: application
@@ -15,6 +18,7 @@ targets:
       - path: MangaDownloader
     dependencies:
       - package: ZIPFoundation
+      - package: Unrar
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tnieson.mangadownloader
