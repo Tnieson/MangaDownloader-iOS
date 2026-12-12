@@ -28,7 +28,7 @@ jobs:
 
       - name: Check Duo-safe layout patterns
         run: |
-          if grep -R -nE 'UIScreen\\.main|UIDevice\\.current\\.orientation|statusBarOrientation|interfaceOrientation' MangaDownloader; then
+          if grep -R -nE 'UIScreen\.main|UIDevice\.current\.orientation|statusBarOrientation|interfaceOrientation' MangaDownloader; then
             echo "Use view geometry, size classes, and scene-local information for Duo layouts."
             exit 1
           fi
