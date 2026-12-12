@@ -413,19 +413,25 @@ struct MangaNativeDiscoveryView: View {
         selectedManga = nil
         if selectedSourceID == "all" {
             let adapters = preferredSources.map { adapter(for: $0.id) }
-            let batches = await withTaskGroup(of: [MangaCatalogEntry].self) { group in
+            let searchOutcome = await withTaskGroup(of: (entries: [MangaCatalogEntry], failed: Bool).self) { group in
                 for source in adapters {
                     group.addTask {
-                        (try? await source.searchManga(query: term)) ?? []
+                        do {
+                            return (try await source.searchManga(query: term), false)
+                        } catch {
+                            return ([], true)
+                        }
                     }
                 }
-                var collected: [[MangaCatalogEntry]] = []
-                for await batch in group {
-                    collected.append(batch)
+                var collected: [MangaCatalogEntry] = []
+                var failedCount = 0
+                for await outcome in group {
+                    collected.append(contentsOf: outcome.entries)
+                    if outcome.failed { failedCount += 1 }
                 }
-                return collected
+                return (entries: collected, failedCount: failedCount)
             }
-            results = batches.flatMap { $0 }.sorted {
+            results = searchOutcome.entries.sorted {
                 let titleOrder = $0.title.localizedCaseInsensitiveCompare($1.title)
                 if titleOrder == .orderedSame {
                     return $0.sourceID < $1.sourceID
@@ -433,7 +439,13 @@ struct MangaNativeDiscoveryView: View {
                 return titleOrder == .orderedAscending
             }
             if results.isEmpty {
-                errorMessage = "No matches were returned by the preferred sources. Try an individual source or another title."
+                if searchOutcome.failedCount == adapters.count {
+                    errorMessage = "None of the preferred sources could be reached. Check your connection or choose an individual source and try again."
+                } else if searchOutcome.failedCount > 0 {
+                    errorMessage = "No matches were returned. Some preferred sources could not be reached; try an individual source or another title."
+                } else {
+                    errorMessage = "No matches were returned by the preferred sources. Try an individual source or another title."
+                }
             }
         } else {
             do {
