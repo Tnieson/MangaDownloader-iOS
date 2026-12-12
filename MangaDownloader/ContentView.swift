@@ -1334,10 +1334,15 @@ private struct OnlineMangaReaderView: View {
     @State private var currentPage = 0
     @State private var isLoading = true
     @State private var errorMessage: String?
+    @State private var showingReadingSettings = false
+    @AppStorage("reader.direction") private var readingDirection = "ltr"
+    @AppStorage("reader.layout") private var pageLayout = "auto"
+    @AppStorage("reader.separateFirstPage") private var separateFirstPage = true
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = horizontalSizeClass == .regular && verticalSizeClass == .regular && geometry.size.width > geometry.size.height
+            let naturallyWide = horizontalSizeClass == .regular && verticalSizeClass == .regular && geometry.size.width > geometry.size.height
+            let wide = pageLayout == "double" || (pageLayout == "auto" && naturallyWide)
             let spreads = makeSpreads(pages: pageURLs, wide: wide)
             ZStack {
                 Color.black.ignoresSafeArea()
@@ -1363,6 +1368,11 @@ private struct OnlineMangaReaderView: View {
                         Text(request.chapterTitle).font(.caption.weight(.semibold)).lineLimit(1)
                             .padding(.horizontal, 12).padding(.vertical, 9)
                             .background(.ultraThinMaterial, in: Capsule())
+                        Button { showingReadingSettings = true } label: {
+                            Image(systemName: "textformat.size").font(.headline).frame(width: 40, height: 40)
+                        }
+                        .background(.ultraThinMaterial, in: Circle())
+                        .accessibilityLabel("Reading settings")
                     }
                     Spacer(minLength: 12)
                     readerFooter(spreads: spreads, wide: wide)
@@ -1379,6 +1389,11 @@ private struct OnlineMangaReaderView: View {
         .background(Color.black)
         .preferredColorScheme(.dark)
         .statusBarHidden(true)
+        .sheet(isPresented: $showingReadingSettings) {
+            ReaderPreferencesView()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .task { await loadPages() }
     }
 
@@ -1421,11 +1436,17 @@ private struct OnlineMangaReaderView: View {
     private func makeSpreads(pages: [URL], wide: Bool) -> [BookSpread] {
         guard !pages.isEmpty else { return [] }
         if !wide { return pages.map { BookSpread(leftPage: nil, rightPage: $0) } }
-        var result = [BookSpread(leftPage: nil, rightPage: pages[0])]
-        var index = 1
+        var result: [BookSpread] = []
+        var index = 0
+        if separateFirstPage {
+            result.append(BookSpread(leftPage: nil, rightPage: pages[0]))
+            index = 1
+        }
         while index < pages.count {
-            let right = pages[index]
-            let left = index + 1 < pages.count ? pages[index + 1] : nil
+            let first = pages[index]
+            let second = index + 1 < pages.count ? pages[index + 1] : nil
+            let left = readingDirection == "rtl" ? second : first
+            let right = readingDirection == "rtl" ? first : second
             result.append(BookSpread(leftPage: left, rightPage: right))
             index += 2
         }
