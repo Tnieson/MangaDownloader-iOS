@@ -1,4 +1,6 @@
 import Foundation
+import SwiftUI
+import UIKit
 
 /// Normalized manga metadata shared by every native source connector.
 struct MangaCatalogEntry: Identifiable, Hashable, Sendable {
@@ -62,9 +64,6 @@ final class MangaSourceAdapterRegistry {
     }
 }
 
-
-import SwiftUI
-import UIKit
 
 /// Loads provider images with the same browser-style request context used by
 /// the native One Piece Fans connector. Other hosts receive a normal image request.
