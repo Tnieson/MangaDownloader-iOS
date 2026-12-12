@@ -40,6 +40,20 @@ struct MangaNativeDiscoveryView: View {
     /// helper catalogue exposes the same source name. This does not execute its APK.
     private var bridgedRepositorySources: [KeiyoushiNativeSourceMatch] {
         enabledRepositoryProviders.compactMap { provider in
+            // One Piece Fans has a small public JSON API. Its upstream Keiyoushi
+            // implementation is mirrored by a native Swift adapter below.
+            if normalizedSourceName(provider.name) == "onepiecefans" {
+                let nativeSource = NyoraAvailableSource(
+                    id: provider.id,
+                    name: provider.name,
+                    language: provider.language,
+                    isAdult: false,
+                    isBroken: false,
+                    antiBot: nil,
+                    cloudflareWall: nil
+                )
+                return KeiyoushiNativeSourceMatch(provider: provider, source: nativeSource)
+            }
             guard let source = sources.first(where: {
                 normalizedSourceName($0.name) == normalizedSourceName(provider.name)
             }) else { return nil }
@@ -58,7 +72,7 @@ struct MangaNativeDiscoveryView: View {
     }
 
     private var selectedSource: NyoraAvailableSource? {
-        sources.first { $0.id == selectedSourceID }
+        discoverySources.first { $0.id == selectedSourceID }
     }
 
     /// A small, predictable cross-source search set avoids firing requests at the entire
@@ -337,7 +351,7 @@ struct MangaNativeDiscoveryView: View {
                                     .foregroundStyle(.primary)
                                     .lineLimit(2)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                Text(sources.first(where: { $0.id == manga.sourceID })?.name ?? "Reader source")
+                                Text(discoverySources.first(where: { $0.id == manga.sourceID })?.name ?? "Reader source")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
@@ -460,7 +474,17 @@ struct MangaNativeDiscoveryView: View {
         if let existing = adapterRegistry.adapter(for: sourceID) {
             return existing
         }
-        let name = sources.first(where: { $0.id == sourceID })?.name ?? "Manga source"
+        if let provider = enabledRepositoryProviders.first(where: { $0.id == sourceID }),
+           normalizedSourceName(provider.name) == "onepiecefans" {
+            let created = OnePieceFansSourceAdapter(
+                sourceID: sourceID,
+                displayName: provider.name,
+                language: provider.language
+            )
+            adapterRegistry.register(created)
+            return created
+        }
+        let name = discoverySources.first(where: { $0.id == sourceID })?.name ?? "Manga source"
         let created = NyoraSourceAdapter(sourceID: sourceID, displayName: name)
         adapterRegistry.register(created)
         return created
@@ -473,7 +497,7 @@ struct MangaNativeDiscoveryView: View {
             sources = try await NyoraHelperService.shared.sourceCatalog()
             await loadRepositoryProviders()
             if selectedSourceID.isEmpty
-                || (selectedSourceID != "all" && !sources.contains(where: { $0.id == selectedSourceID })) {
+                || (selectedSourceID != "all" && !discoverySources.contains(where: { $0.id == selectedSourceID })) {
                 selectedSourceID = discoverySources.isEmpty ? (sources.first?.id ?? "") : "all"
             }
             isLoadingSources = false
