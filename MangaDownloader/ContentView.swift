@@ -1404,7 +1404,7 @@ private struct OnlineMangaReaderView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = horizontalSizeClass == .regular && geometry.size.width > geometry.size.height
+            let wide = horizontalSizeClass == .regular && verticalSizeClass == .regular && geometry.size.width > geometry.size.height
             let spreads = makeSpreads(pages: pageURLs, wide: wide)
             ZStack {
                 Color.black.ignoresSafeArea()
