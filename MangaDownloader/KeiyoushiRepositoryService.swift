@@ -14,12 +14,12 @@ struct KeiyoushiExtension: Identifiable, Sendable {
     let name: String
     let packageName: String
     let apkURL: URL?
+    let jarURL: URL?
     let iconURL: URL?
     let libraryVersion: String
     let versionCode: UInt64
     let versionName: String
     let contentWarning: UInt64
-    let isTorrent: Bool
     let sources: [KeiyoushiSource]
 
     var id: String { packageName }
@@ -37,8 +37,8 @@ struct KeiyoushiSource: Identifiable, Sendable {
     var id: String { "\(packageName):\(sourceID)" }
 }
 
-/// Reads the public Mihon/Keiyoushi protobuf catalogue. This parses metadata only:
-/// Android .apk/.jar extension packages are not executable on iOS.
+/// Reads the public Mihon/Keiyoushi protobuf catalogue. It parses package metadata;
+/// executing downloaded extension bytecode requires the separate iOS runtime.
 enum KeiyoushiRepositoryService {
     static func fetchIndex(from url: URL = KeiyoushiRepositoryIndex.defaultURL) async throws -> KeiyoushiRepositoryIndex {
         var request = URLRequest(url: url)
@@ -83,7 +83,8 @@ enum KeiyoushiRepositoryService {
     private static func parseExtension(_ message: ProtoMessage) -> KeiyoushiExtension? {
         guard let package = message.string(2), !package.isEmpty else { return nil }
         let resources = message.message(3)
-        let sources = message.messages(9).compactMap { item -> KeiyoushiSource? in
+        // Keiyoushi's index.proto defines Extension.sources as field 8.
+        let sources = message.messages(8).compactMap { item -> KeiyoushiSource? in
             let rawURL = item.string(4) ?? ""
             return KeiyoushiSource(
                 sourceID: item.varint(1) ?? 0,
@@ -91,7 +92,7 @@ enum KeiyoushiRepositoryService {
                 name: item.string(2) ?? "Unknown source",
                 language: item.string(3) ?? "all",
                 homeURL: URL(string: rawURL),
-                message: item.string(6),
+                message: item.string(7),
                 mirrorURLs: item.strings(5)
             )
         }
@@ -99,12 +100,12 @@ enum KeiyoushiRepositoryService {
             name: message.string(1) ?? package,
             packageName: package,
             apkURL: URL(string: resources?.string(1) ?? ""),
+            jarURL: resources?.string(501).flatMap(URL.init(string:)),
             iconURL: URL(string: resources?.string(2) ?? ""),
             libraryVersion: message.string(4) ?? "",
             versionCode: message.varint(5) ?? 0,
             versionName: message.string(6) ?? "",
             contentWarning: message.varint(7) ?? 0,
-            isTorrent: (message.varint(8) ?? 0) != 0,
             sources: sources
         )
     }
