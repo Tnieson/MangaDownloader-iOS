@@ -44,7 +44,8 @@ fi
 mapfile -t MAIN_SOURCES < <(find "$ROOT/Runtime/ExtensionHost/src/main/java" -name '*.java' -type f | sort)
 "$JAVA_HOME/bin/javac" -source 8 -target 8 -encoding UTF-8 -cp "$API_CLASSES:$DEPS" -d "$HOST" "${MAIN_SOURCES[@]}"
 "$JAVA_HOME/bin/javac" -source 8 -target 8 -encoding UTF-8 -cp "$HOST:$API_CLASSES:$DEPS" -d "$HOST" \
-  "$PROBE/src/test/java/app/mangadownloader/runtime/MihonApiIntegrationTest.java"
+  "$PROBE/src/test/java/app/mangadownloader/runtime/MihonApiIntegrationTest.java" \
+  "$PROBE/src/test/java/app/mangadownloader/runtime/OnePieceFansJarIntegrationTest.java"
 
 mkdir -p "$EXT"
 "$JAVA_HOME/bin/jar" cf "$BUILD/pinned-keiyoushi-api-probe.jar" \
