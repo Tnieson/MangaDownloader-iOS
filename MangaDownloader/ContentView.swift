@@ -221,7 +221,6 @@ struct ContentView: View {
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
-                    if !followedSeries.isEmpty { followedSection }
                 }
             }
             .padding(.horizontal, 18)
