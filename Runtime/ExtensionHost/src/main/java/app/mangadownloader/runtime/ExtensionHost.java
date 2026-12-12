@@ -1,5 +1,7 @@
 package app.mangadownloader.runtime;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Paths;
@@ -9,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class ExtensionHost {
+    private static final String MIHON_SOURCE_API = "eu.kanade.tachiyomi.source.Source";
     private static final Map<String, Loaded> loaded = new LinkedHashMap<String, Loaded>();
 
     private static final class Loaded {
@@ -16,13 +19,16 @@ public final class ExtensionHost {
         final URLClassLoader classLoader;
         final MangaExtension fixtureExtension;
         final List<MihonSourceAdapter.SourceInfo> mihonSources;
+        final List<Object> mihonSourceInstances;
 
         Loaded(ExtensionMetadata metadata, URLClassLoader classLoader,
-               MangaExtension fixtureExtension, List<MihonSourceAdapter.SourceInfo> mihonSources) {
+               MangaExtension fixtureExtension, List<MihonSourceAdapter.SourceInfo> mihonSources,
+               List<Object> mihonSourceInstances) {
             this.metadata = metadata;
             this.classLoader = classLoader;
             this.fixtureExtension = fixtureExtension;
             this.mihonSources = mihonSources;
+            this.mihonSourceInstances = mihonSourceInstances;
         }
     }
 
@@ -40,12 +46,16 @@ public final class ExtensionHost {
             if ("listSources".equals(action)) return listSources();
             if ("searchManga".equals(action)) {
                 Loaded item = requireLoaded(required(fields, "extensionId"));
-                if (item.fixtureExtension == null) {
-                    throw new UnsupportedOperationException(
-                        "Real Mihon Source search requires the Kotlin coroutine bridge; source enumeration is available."
-                    );
+                String query = required(fields, "query");
+                List<String> titles;
+                if (item.fixtureExtension != null) {
+                    titles = item.fixtureExtension.search(query);
+                } else {
+                    if (item.mihonSourceInstances.isEmpty()) {
+                        throw new IllegalStateException("Loaded Mihon extension has no source instances.");
+                    }
+                    titles = searchMihonSource(item.mihonSourceInstances.get(0), query);
                 }
-                List<String> titles = item.fixtureExtension.search(required(fields, "query"));
                 StringBuilder result = new StringBuilder("{\"ok\":true,\"items\":[");
                 for (int i = 0; i < titles.size(); i++) {
                     if (i > 0) result.append(',');
@@ -56,10 +66,37 @@ public final class ExtensionHost {
             if ("unloadExtension".equals(action)) return unload(required(fields, "extensionId"));
             throw new IllegalArgumentException("Unsupported host action: " + action);
         } catch (Exception error) {
+            Throwable reported = error instanceof InvocationTargetException && error.getCause() != null
+                ? error.getCause() : error;
             return "{\"ok\":false,\"error\":" + MiniJson.quote(
-                error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()
+                reported.getMessage() == null ? reported.getClass().getSimpleName() : reported.getMessage()
             ) + "}";
         }
+    }
+
+    private static List<String> searchMihonSource(Object source, String query) throws Exception {
+        ClassLoader hostLoader = ExtensionHost.class.getClassLoader();
+        final Class<?> sourceApi;
+        final Class<?> bridge;
+        try {
+            sourceApi = Class.forName(MIHON_SOURCE_API, false, hostLoader);
+            bridge = Class.forName("app.mangadownloader.runtime.MihonCoroutineBridge", true, hostLoader);
+        } catch (ClassNotFoundException missing) {
+            throw new UnsupportedOperationException(
+                "Mihon coroutine bridge or Source API is not available in this host runtime.", missing
+            );
+        }
+
+        Method search = bridge.getMethod("searchTitles", sourceApi, String.class);
+        Object result = search.invoke(null, source, query);
+        if (!(result instanceof List<?>)) {
+            throw new IllegalStateException("Mihon coroutine bridge returned an invalid search result.");
+        }
+        List<String> titles = new ArrayList<String>();
+        for (Object item : (List<?>) result) {
+            if (item != null) titles.add(String.valueOf(item));
+        }
+        return titles;
     }
 
     private static String load(String jarPath) throws Exception {
@@ -82,17 +119,21 @@ public final class ExtensionHost {
 
             MangaExtension fixture = null;
             List<MihonSourceAdapter.SourceInfo> mihonSources = new ArrayList<MihonSourceAdapter.SourceInfo>();
+            List<Object> mihonSourceInstances = new ArrayList<Object>();
             if (MangaExtension.class.isAssignableFrom(type)) {
                 fixture = (MangaExtension) type.getDeclaredConstructor().newInstance();
             } else {
-                mihonSources = MihonSourceAdapter.instantiate(type, loader);
+                mihonSourceInstances = MihonSourceAdapter.instantiateObjects(type, loader);
+                mihonSources = MihonSourceAdapter.describeSources(mihonSourceInstances);
                 if (mihonSources.isEmpty()) {
                     throw new IllegalArgumentException("Mihon entry point did not provide any sources.");
                 }
             }
 
             String id = metadata.packageName;
-            Loaded previous = loaded.put(id, new Loaded(metadata, loader, fixture, mihonSources));
+            Loaded previous = loaded.put(id, new Loaded(
+                metadata, loader, fixture, mihonSources, mihonSourceInstances
+            ));
             if (previous != null) previous.classLoader.close();
             String displayName = fixture != null ? fixture.getName() : mihonSources.get(0).name;
             return "{\"ok\":true,\"extensionId\":" + MiniJson.quote(id) +
