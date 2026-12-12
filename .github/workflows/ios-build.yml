@@ -3,9 +3,17 @@ name: iOS IPA Build
 on:
   workflow_dispatch:
 
+concurrency:
+  group: manga-downloader-ipa
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: macos-15-intel
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -15,6 +23,11 @@ jobs:
 
       - name: Install XcodeGen
         run: brew install xcodegen
+
+      - name: Verify build tools
+        run: |
+          xcodebuild -version
+          xcodegen --version
 
       - name: Generate Xcode project
         run: xcodegen generate
