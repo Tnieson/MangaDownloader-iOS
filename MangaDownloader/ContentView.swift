@@ -154,6 +154,14 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
                 }
+
+                HStack {
+                    Spacer()
+                    Link("Content provided by MangaDex", destination: URL(string: "https://mangadex.org")!)
+                    Spacer()
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 22)
@@ -293,8 +301,9 @@ struct ContentView: View {
                                     .foregroundStyle(selectedChapterIDs.contains(chapter.id) ? Color.accentColor : Color.secondary)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(chapter.displayTitle).font(.body.weight(.medium)).foregroundStyle(.primary)
-                                    Text([chapter.volume.map { "Vol. \($0)" }, chapter.language.uppercased(), "\(chapter.pages) pages"].compactMap { $0 }.joined(separator: " · "))
+                                    Text([chapter.volume.map { "Vol. \($0)" }, chapter.language.uppercased(), "\(chapter.pages) pages", chapter.groupNames.isEmpty ? nil : chapter.groupNames.joined(separator: ", ")].compactMap { $0 }.joined(separator: " · "))
                                         .font(.caption).foregroundStyle(.secondary)
+                                        .lineLimit(2)
                                 }
                                 Spacer()
                                 if chapter.externalURL != nil {
@@ -582,7 +591,8 @@ private struct MangaDexService {
                     volume: item.attributes.volume,
                     language: item.attributes.translatedLanguage,
                     pages: item.attributes.pages,
-                    externalURL: item.attributes.externalURL
+                    externalURL: item.attributes.externalURL,
+                    groupNames: item.relationships.filter { $0.type == "scanlation_group" }.compactMap { $0.attributes?.name }
                 )
             }
             result.append(contentsOf: items)
@@ -624,7 +634,8 @@ private struct MangaDexService {
             chapterTitle: chapter.displayTitle,
             folderName: folder.lastPathComponent,
             pageFiles: saved,
-            coverURL: series.coverURL?.absoluteString
+            coverURL: series.coverURL?.absoluteString,
+            groupNames: chapter.groupNames
         )
     }
 
@@ -709,7 +720,12 @@ private struct MangaDetail: Decodable {
     }
     let data: DataObject
 }
-private struct Relationship: Decodable { let id: String; let type: String }
+private struct GroupAttributes: Decodable { let name: String? }
+private struct Relationship: Decodable {
+    let id: String
+    let type: String
+    let attributes: GroupAttributes?
+}
 private struct ChapterLookup: Decodable {
     struct DataObject: Decodable { let relationships: [Relationship] }
     let data: DataObject
@@ -738,6 +754,7 @@ private struct ChapterFeed: Decodable {
         }
         let id: String
         let attributes: Attributes
+        let relationships: [Relationship]
     }
     let data: [Item]
 }
@@ -762,6 +779,7 @@ private struct MangaDexChapter: Identifiable {
     let language: String
     let pages: Int
     let externalURL: String?
+    let groupNames: [String]
     var displayTitle: String {
         let prefix = number == "?" ? "Chapter" : "Chapter \(number)"
         return title.isEmpty ? prefix : "\(prefix) · \(title)"
@@ -774,6 +792,7 @@ private struct LocalChapterRecord: Identifiable, Codable {
     let folderName: String
     let pageFiles: [String]
     let coverURL: String?
+    let groupNames: [String]?
 }
 
 private final class MangaLibraryStore: ObservableObject {
@@ -855,7 +874,9 @@ private struct MangaReaderView: View {
                     VStack(spacing: 2) {
                         Text(record.seriesTitle).font(.headline).lineLimit(1)
                         Text("\(record.chapterTitle) · \(currentPage + 1)/\(max(pageURLs.count, 1))")
-                            .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text("Scanlation: \(record.groupNames?.joined(separator: ", ") ?? "Not listed") · MangaDex")
+                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
             }
