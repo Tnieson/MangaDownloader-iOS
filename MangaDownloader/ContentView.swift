@@ -31,6 +31,7 @@ struct ContentView: View {
     @State private var webSource: WebSource?
     @State private var isImportingFiles = false
     @State private var isProcessingImport = false
+    @State private var importProgressMessage = ""
 
     private let service = MangaDexService()
 
@@ -75,7 +76,7 @@ struct ContentView: View {
         }
         .fileImporter(
             isPresented: $isImportingFiles,
-            allowedContentTypes: [.zip, .archive, .pdf, .image, .item],
+            allowedContentTypes: [.zip, .archive, .pdf, .image],
             allowsMultipleSelection: true
         ) { result in
             handleImportedFiles(result)
@@ -519,8 +520,12 @@ struct ContentView: View {
                 if isProcessingImport {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text("Adding files to your library…")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(importProgressMessage.isEmpty ? "Preparing import…" : importProgressMessage)
+                                .font(.subheadline.weight(.medium))
+                            Text("Keep the app open while pages are extracted.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -744,7 +749,7 @@ struct ContentView: View {
         for chapter in selected {
             do {
                 let record = try await service.download(chapter: chapter, series: manga)
-                library.add(record)
+                try library.add(record)
                 activity.insert("Saved \(manga.title) · \(chapter.displayTitle)", at: 0)
             } catch {
                 activity.insert("Failed \(chapter.displayTitle): \(error.localizedDescription)", at: 0)
@@ -772,7 +777,8 @@ struct ContentView: View {
             Task { @MainActor in
                 var failures: [String] = []
                 var importedCount = 0
-                for url in urls {
+                for (index, url) in urls.enumerated() {
+                    importProgressMessage = "Importing \(url.lastPathComponent) (\(index + 1) of \(urls.count))…"
                     do {
                         // Archive extraction and PDF rendering can be expensive. Run the
                         // file work off the main actor so the picker dismissal never leaves
@@ -780,7 +786,7 @@ struct ContentView: View {
                         let record = try await Task.detached(priority: .userInitiated) {
                             try MangaImportService.importFile(from: url)
                         }.value
-                        library.add(record)
+                        try library.add(record)
                         importedCount += 1
                         activity.insert("Imported \(record.seriesTitle) · \(record.pageFiles.count) pages", at: 0)
                     } catch {
@@ -789,6 +795,7 @@ struct ContentView: View {
                     }
                 }
                 isProcessingImport = false
+                importProgressMessage = ""
                 selectedTab = 1
                 if !failures.isEmpty {
                     errorMessage = (importedCount > 0
@@ -801,6 +808,8 @@ struct ContentView: View {
                 }
             }
         case .failure(let error):
+            isProcessingImport = false
+            importProgressMessage = ""
             errorMessage = "The Files picker could not provide the selected files: \(error.localizedDescription)"
         }
     }
@@ -1130,10 +1139,16 @@ private final class MangaLibraryStore: ObservableObject {
         }
         records = decoded
     }
-    func add(_ record: LocalChapterRecord) {
+    func add(_ record: LocalChapterRecord) throws {
+        let previousRecords = records
         records.removeAll { $0.id == record.id }
         records.insert(record, at: 0)
-        save()
+        do {
+            try save()
+        } catch {
+            records = previousRecords
+            throw error
+        }
     }
     func delete(_ record: LocalChapterRecord) {
         records.removeAll { $0.id == record.id }
@@ -1146,10 +1161,11 @@ private final class MangaLibraryStore: ObservableObject {
                 try? FileManager.default.removeItem(at: chapterFolder)
             }
         }
-        save()
+        try? save()
     }
-    private func save() {
-        if let data = try? JSONEncoder().encode(records) { try? data.write(to: indexURL, options: .atomic) }
+    private func save() throws {
+        let data = try JSONEncoder().encode(records)
+        try data.write(to: indexURL, options: .atomic)
     }
 }
 
