@@ -74,12 +74,13 @@ struct ContentView: View {
         .fullScreenCover(item: $webSource) { source in
             InAppMangaBrowser(source: source)
         }
-        .fileImporter(
-            isPresented: $isImportingFiles,
-            allowedContentTypes: [.zip, .archive, .pdf, .image],
-            allowsMultipleSelection: true
-        ) { result in
-            handleImportedFiles(result)
+        .sheet(isPresented: $isImportingFiles) {
+            MangaDocumentPicker { result in
+                isImportingFiles = false
+                guard let result else { return }
+                handleImportedFiles(result)
+            }
+            .ignoresSafeArea()
         }
         .alert("Unable to complete action", isPresented: Binding(
             get: { errorMessage != nil },
@@ -1759,6 +1760,42 @@ private struct BookPageCurlView: UIViewControllerRepresentable {
             guard completed, let page = pageViewController.viewControllers?.first as? SpreadHostingController else { return }
             displayedIndex = page.spreadIndex
             parent.currentPage = page.spreadIndex
+        }
+    }
+}
+
+private struct MangaDocumentPicker: UIViewControllerRepresentable {
+    let onCompletion: (Result<[URL], Error>?) -> Void
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(
+            forOpeningContentTypes: [.zip, .archive, .pdf, .image],
+            asCopy: true
+        )
+        picker.allowsMultipleSelection = true
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: UIDocumentPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onCompletion: onCompletion)
+    }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let onCompletion: (Result<[URL], Error>?) -> Void
+
+        init(onCompletion: @escaping (Result<[URL], Error>?) -> Void) {
+            self.onCompletion = onCompletion
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            onCompletion(.success(urls))
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onCompletion(nil)
         }
     }
 }
