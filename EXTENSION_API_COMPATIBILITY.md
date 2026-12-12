@@ -8,8 +8,8 @@ These references are for engineering review; they are not a guarantee that all e
 
 - Mihon source API: `mihonapp/mihon@2cf5477dd03632af1ba30b5a1a5da0dfaedb8637`
   - [Source.kt](https://github.com/mihonapp/mihon/blob/2cf5477dd03632af1ba30b5a1a5da0dfaedb8637/source-api/src/main/kotlin/eu/kanade/tachiyomi/source/Source.kt)
-  - [SourceFactory.kt](https://github.com/mihonapp/mihon/blob/2cf5477dd03632af1ba30b5a5da0dfaedb8637/source-api/src/main/kotlin/eu/kanade/tachiyomi/source/SourceFactory.kt)
-  - [HttpSource.kt](https://github.com/mihonapp/mihon/blob/2cf5477dd03632af1ba30b5a5da0dfaedb8637/source-api/src/main/kotlin/eu/kanade/tachiyomi/source/online/HttpSource.kt)
+  - [SourceFactory.kt](https://github.com/mihonapp/mihon/blob/2cf5477dd03632af1ba30b5a1a5da0dfaedb8637/source-api/src/main/kotlin/eu/kanade/tachiyomi/source/SourceFactory.kt)
+  - [HttpSource.kt](https://github.com/mihonapp/mihon/blob/2cf5477dd03632af1ba30b5a1a5da0dfaedb8637/source-api/src/main/kotlin/eu/kanade/tachiyomi/source/online/HttpSource.kt)
   - Mihon repository license: Apache-2.0.
 - Suwayomi loader reference: `Suwayomi/Suwayomi-Server@4081b05f02456ec099c85127dfa5253e968d48a7`
   - [PackageTools.kt](https://github.com/Suwayomi/Suwayomi-Server/blob/4081b05f02456ec099c85127dfa5253e968d48a7/server/src/main/kotlin/suwayomi/tachidesk/manga/impl/util/PackageTools.kt)
@@ -18,6 +18,7 @@ These references are for engineering review; they are not a guarantee that all e
 - Current Keiyoushi extension conventions:
   - [CONTRIBUTING.md](https://github.com/keiyoushi/extensions-source/blob/main/CONTRIBUTING.md)
   - [KeiSource.kt](https://github.com/keiyoushi/extensions-source/blob/main/core/src/main/kotlin/keiyoushi/source/KeiSource.kt)
+  - [Keiyoushi stub Source.kt](https://github.com/keiyoushi/extensions-source/blob/main/stub/src/main/java/eu/kanade/tachiyomi/source/Source.kt)
   - Keiyoushi extensions-source identifies its source code as Apache-2.0.
 
 ## Manifest format
@@ -62,17 +63,21 @@ At the pinned Mihon source API snapshot:
 - The API also exposes source identity/name/language and latest-support metadata.
 - `HttpSource` provides common HTTP behavior and compatibility helpers.
 
-The newer Mihon `Source.language` property is marked as introduced in tachiyomix 1.7, but its default implementation falls back to the legacy `lang` property. Keiyoushi's current extension stub is based on 1.6 and does not require the 1.7 property. This alone is not evidence of a binary compatibility break. The earlier note describing it as a confirmed incompatibility gap was too strong and has been corrected.
+The current Keiyoushi version catalog (reviewed 2026-12-12) specifies Kotlin Gradle plugin 2.4.10, coroutines 1.11.0, serialization 1.11.0, OkHttp 5.4.0, Jsoup 1.22.2, and Injekt commit `4135455a2a`. These are audit references, not yet a resolved or tested dependency lock for this iOS app. Extension-specific libraries and older extension generations may require additional dependencies.
+
+The newer Mihon `Source.language` property is marked as introduced in tachiyomix 1.7, but its default implementation falls back to the legacy `lang` property. Keiyoushi's current extension stub is based on 1.6 and does not require the 1.7 property. This alone is not evidence of a binary compatibility break.
 
 ## What the new host prototype does
 
-The Java host now has a reflection adapter that recognizes the public Mihon binary names:
+The Java host has a reflection adapter that recognizes the public Mihon binary names:
 - `eu.kanade.tachiyomi.source.Source`
 - `eu.kanade.tachiyomi.source.SourceFactory`
 
 It can instantiate an entry point, enumerate a `Source`, or call the legacy factory and enumerate its returned sources. The adapter prefers `language` when present and falls back to `lang`.
 
-The CI tests use **test-only stand-in interfaces** with the same public package and basic property getter shape. They verify classloader isolation, entry-point detection, source enumeration, metadata extraction, and unload behavior. They do **not** yet compile against the actual Mihon API artifact, instantiate the current generated Keiyoushi entry point, or execute a real extension APK/JAR. They are ABI-shape tests, not proof of full extension compatibility.
+**API class ownership is now enforced:** the adapter resolves `Source` and `SourceFactory` from the host's parent classloader only. It will not accept a copy of those interfaces bundled inside an extension JAR. This prevents an extension from making itself appear compatible merely by packaging its own look-alike API classes.
+
+The CI tests compile test-only API stand-ins into the host test classpath and put only extension entry-point classes in fixture JARs. This verifies the parent-owned API boundary, entry-point detection, source enumeration, metadata extraction, and unload behavior. These are still ABI-shape tests: they do **not** compile against the actual Mihon API artifact, instantiate the current generated Keiyoushi entry point, or execute a real extension APK/JAR.
 
 Search and page operations are not implemented for real Mihon sources yet. They are suspend functions and require a Kotlin coroutine bridge plus the actual model classes and compatible dependency graph. The existing echo search is still only a fixture.
 
@@ -82,8 +87,8 @@ The actual extension runtime must supply more than the Source interfaces:
 
 1. A coherent pinned Mihon source API and Keiyoushi runtime/API release.
 2. Kotlin standard library and the exact coroutine ABI required by the extension.
-3. OkHttp 5.x, Okio, Jsoup, RxJava 1.x where legacy extensions need it, and Injekt.
-4. Keiyoushi runtime helpers, serializers, compression libraries, and extension-specific dependencies.
+3. The compatible OkHttp 5.x/Okio, Jsoup, serialization, compression, and Injekt dependencies.
+4. Keiyoushi runtime helpers and extension-specific libraries; older extensions may bring additional RxJava or other dependencies.
 5. Android API compatibility for classes used by extension code, including preferences, context, logging, WebView-related services, and AndroidX APIs.
 6. APK binary-manifest parsing and DEX-to-JAR conversion for repository APK packages.
 7. Source-specific network behavior, cookies, request headers, image fetch headers, and user-agent configuration.
@@ -95,7 +100,7 @@ The current Suwayomi loader demonstrates how much infrastructure is needed: it p
 - Mihon's repository is Apache-2.0; preserve applicable notices if source is reused.
 - Suwayomi-Server is MPL-2.0; modifications to MPL-covered files must comply with its source-disclosure and notice terms.
 - Keiyoushi extensions-source is Apache-2.0, but individual packages and runtime dependencies still require review.
-- AndroidCompat, OpenJDK Mobile, dex2jar, Android stubs, OkHttp, Kotlin, RxJava, and every bundled dependency need a pinned bill of materials and per-component license review.
+- AndroidCompat, OpenJDK Mobile, dex2jar, Android stubs, OkHttp, Kotlin, and every bundled dependency need a pinned bill of materials and per-component license review.
 - No Suwayomi server implementation or TachiyomiAZ GPL-3.0 iOS code has been copied into this project.
 - Extensions execute code with broad access to the host process. A classloader is not a security sandbox. Trust prompts, package/signature checks, and a realistic isolation strategy are required before distribution.
 
