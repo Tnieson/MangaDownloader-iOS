@@ -7,6 +7,7 @@ struct MangaCatalogEntry: Identifiable, Hashable, Sendable {
     let title: String
     let description: String
     let coverURL: URL?
+    let url: String
 }
 
 /// A chapter as presented by a source connector, independent of its website/API model.
@@ -19,6 +20,8 @@ struct MangaChapterEntry: Identifiable, Hashable, Sendable {
     let languageCode: String?
     let pageCount: Int?
     let isAvailableInNativeReader: Bool
+    let url: String
+    let branch: String?
 }
 
 /// The only payload the shared online reader needs after a source resolves a chapter.
