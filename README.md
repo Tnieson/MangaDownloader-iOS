@@ -6,7 +6,7 @@ A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloade
 
 - Adaptive interface with a Duo-friendly wider-layout breakpoint and horizontal edge-to-edge content.
 - Persistent Source Manager in Settings with enable/disable controls for built-in source entries and custom website shortcuts that open in the in-app browser. MangaDex is currently the only native searchable catalog; other listed websites are browser access until separately permitted native connectors are implemented.
-- MangaDex series and chapter URL loading through the public MangaDex API, with a visible MangaDex credit.
+- MangaDex title discovery and search with cover art, descriptions, and direct selection into the series/chapter workflow, plus URL-based loading through the public MangaDex API.
 - Other HTTP/HTTPS manga website URLs open in an in-app browser with address entry, reload, and swipe navigation. This makes the app useful for browsing sites that do not yet have a native downloader adapter.
 - Language selection, scanlation group filtering, and chapter selection (All / None), with group credits displayed in chapter details and the reader.
 - Sequential MangaDex chapter-page downloads to local Documents storage, with temporary API-failure retries and cleanup of incomplete chapters.
