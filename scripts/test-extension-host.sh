@@ -7,6 +7,7 @@ MAIN="$ROOT/Runtime/ExtensionHost/src/main/java"
 TEST="$ROOT/Runtime/ExtensionHost/src/test/java"
 RES="$ROOT/Runtime/ExtensionHost/src/test/resources"
 CLASSES="$BUILD/classes"
+TEST_CLASSES="$BUILD/test-classes"
 FIXTURE="$BUILD/fixture-classes"
 JAR="$BUILD/fixture-extension.jar"
 MIHON_JAR="$BUILD/mihon-source-fixture.jar"
@@ -18,14 +19,15 @@ JAVA="$JAVA_HOME/bin/java"
 JAR_TOOL="$JAVA_HOME/bin/jar"
 
 rm -rf "$BUILD"
-mkdir -p "$CLASSES" "$FIXTURE"
+mkdir -p "$CLASSES" "$TEST_CLASSES" "$FIXTURE"
 mapfile -t MAIN_SOURCES < <(find "$MAIN" -name '*.java' -type f | sort)
 "$JAVAC" -source 8 -target 8 -encoding UTF-8 -d "$CLASSES" "${MAIN_SOURCES[@]}"
 
-mapfile -t TEST_SOURCES < <(find "$TEST" -name '*.java' -type f | sort)
-"$JAVAC" -source 8 -target 8 -encoding UTF-8 -cp "$CLASSES" -d "$FIXTURE" "${TEST_SOURCES[@]}"
+mapfile -t FIXTURE_SOURCES < <(find "$TEST" -name '*.java' -type f ! -name 'ExtensionHostSmokeTest.java' | sort)
+"$JAVAC" -source 8 -target 8 -encoding UTF-8 -cp "$CLASSES" -d "$FIXTURE" "${FIXTURE_SOURCES[@]}"
+"$JAVAC" -source 8 -target 8 -encoding UTF-8 -cp "$CLASSES" -d "$TEST_CLASSES" "$TEST/app/mangadownloader/runtime/ExtensionHostSmokeTest.java"
 
 "$JAR_TOOL" cf "$JAR" -C "$FIXTURE" fixture -C "$RES" AndroidManifest.xml
 "$JAR_TOOL" cf "$MIHON_JAR" -C "$FIXTURE" fixture -C "$FIXTURE" eu -C "$RES" MihonSourceManifest.xml
 "$JAR_TOOL" cf "$FACTORY_JAR" -C "$FIXTURE" fixture -C "$FIXTURE" eu -C "$RES" MihonFactoryManifest.xml
-"$JAVA" -cp "$CLASSES:$FIXTURE" app.mangadownloader.runtime.ExtensionHostSmokeTest "$JAR" "$MIHON_JAR" "$FACTORY_JAR"
+"$JAVA" -cp "$CLASSES:$TEST_CLASSES" app.mangadownloader.runtime.ExtensionHostSmokeTest "$JAR" "$MIHON_JAR" "$FACTORY_JAR"
