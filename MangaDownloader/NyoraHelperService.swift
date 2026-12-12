@@ -124,7 +124,8 @@ struct NyoraHelperService: Sendable {
 
     private func get(_ path: String, query: [URLQueryItem]) async throws -> [String: Any] {
         let cleanPath = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        var components = URLComponents(url: baseURL.appendingPathComponent(cleanPath), resolvingAgainstBaseURL: false)!
+        var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
+        components.path = "/" + cleanPath
         components.queryItems = query
         var request = URLRequest(url: components.url!)
         request.timeoutInterval = 45
@@ -188,7 +189,8 @@ struct NyoraSourceAdapter: MangaSourceAdapter {
     }
 
     func chapters(for manga: MangaCatalogEntry) async throws -> [MangaChapterEntry] {
-        try await service.details(sourceID: sourceID, mangaURL: manga.url).chapters
+        let details = try await service.details(sourceID: sourceID, mangaURL: manga.url)
+        return details.chapters
     }
 
     func pageURLs(for chapter: MangaChapterEntry) async throws -> [URL] {
