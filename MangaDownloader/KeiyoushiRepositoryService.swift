@@ -18,6 +18,7 @@ struct KeiyoushiExtension: Identifiable, Sendable {
     let versionCode: UInt64
     let versionName: String
     let contentWarning: UInt64
+    let isTorrent: Bool
     let sources: [KeiyoushiSource]
 
     var id: String { packageName }
@@ -25,11 +26,14 @@ struct KeiyoushiExtension: Identifiable, Sendable {
 
 struct KeiyoushiSource: Identifiable, Sendable {
     let sourceID: UInt64
+    let packageName: String
     let name: String
     let language: String
     let homeURL: URL?
+    let message: String?
+    let mirrorURLs: [String]
 
-    var id: String { "\(sourceID)" }
+    var id: String { "\(packageName):\(sourceID)" }
 }
 
 /// Reads the public Mihon/Keiyoushi protobuf catalogue. This parses metadata only:
@@ -58,13 +62,16 @@ enum KeiyoushiRepositoryService {
     private static func parseExtension(_ message: ProtoMessage) -> KeiyoushiExtension? {
         guard let package = message.string(2), !package.isEmpty else { return nil }
         let resources = message.message(3)
-        let sources = message.messages(8).compactMap { item -> KeiyoushiSource? in
+        let sources = message.messages(9).compactMap { item -> KeiyoushiSource? in
             let rawURL = item.string(4) ?? ""
             return KeiyoushiSource(
                 sourceID: item.varint(1) ?? 0,
+                packageName: package,
                 name: item.string(2) ?? "Unknown source",
                 language: item.string(3) ?? "all",
-                homeURL: URL(string: rawURL)
+                homeURL: URL(string: rawURL),
+                message: item.string(6),
+                mirrorURLs: item.strings(5)
             )
         }
         return KeiyoushiExtension(
@@ -76,6 +83,7 @@ enum KeiyoushiRepositoryService {
             versionCode: message.varint(5) ?? 0,
             versionName: message.string(6) ?? "",
             contentWarning: message.varint(7) ?? 0,
+            isTorrent: (message.varint(8) ?? 0) != 0,
             sources: sources
         )
     }
@@ -144,6 +152,14 @@ private struct ProtoMessage {
             if case .bytes(let bytes) = value, let value = String(data: bytes, encoding: .utf8) { return value }
         }
         return nil
+    }
+
+    func strings(_ number: Int) -> [String] {
+        guard let values = fields[number] else { return [] }
+        return values.compactMap { value in
+            guard case .bytes(let bytes) = value else { return nil }
+            return String(data: bytes, encoding: .utf8)
+        }
     }
 
     func message(_ number: Int) -> ProtoMessage? {
