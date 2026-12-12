@@ -381,7 +381,8 @@ struct MangaNativeDiscoveryView: View {
         errorMessage = nil
         do {
             sources = try await NyoraHelperService.shared.sourceCatalog()
-            if selectedSourceID.isEmpty {
+            if selectedSourceID.isEmpty
+                || (selectedSourceID != "all" && !sources.contains(where: { $0.id == selectedSourceID })) {
                 selectedSourceID = preferredSources.isEmpty ? (sources.first?.id ?? "") : "all"
             }
             isLoadingSources = false
