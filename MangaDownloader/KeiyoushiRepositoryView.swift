@@ -4,6 +4,7 @@ import SwiftUI
 struct KeiyoushiRepositoryView: View {
     @State private var index: KeiyoushiRepositoryIndex?
     @State private var nativeSources: [NyoraAvailableSource] = []
+    @State private var nativeCatalogLoaded = false
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var searchText = ""
@@ -112,6 +113,12 @@ struct KeiyoushiRepositoryView: View {
                                             .padding(.top, 4)
                                         Text("The app uses its own iOS connector for catalogue, chapters, and pages. The Android package is not executed.")
                                             .font(.caption).foregroundStyle(.secondary)
+                                    } else if !nativeCatalogLoaded {
+                                        Label("Native support status could not be verified", systemImage: "questionmark.circle")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                            .padding(.top, 4)
+                                        Text("Refresh the repository when the native source catalogue is available to check for a matching connector.")
+                                            .font(.caption).foregroundStyle(.secondary)
                                     } else if item.sources.contains(where: hasNativeConnector) {
                                         Label("Native reader connector available", systemImage: "checkmark.circle.fill")
                                             .font(.caption).foregroundStyle(.green)
@@ -201,8 +208,10 @@ struct KeiyoushiRepositoryView: View {
             index = try await KeiyoushiRepositoryService.fetchIndex(from: url)
             do {
                 nativeSources = try await NyoraHelperService.shared.sourceCatalog()
+                nativeCatalogLoaded = true
             } catch {
                 nativeSources = []
+                nativeCatalogLoaded = false
             }
         } catch {
             errorMessage = error.localizedDescription
