@@ -162,50 +162,48 @@ struct ContentView: View {
     }
 
     private var urlPanel: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Label("Manga URL", systemImage: "link")
-                    .font(.headline)
-                Spacer()
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Manga URL", systemImage: "link")
+                .font(.headline)
+
+            HStack(spacing: 8) {
+                TextField("Paste a MangaDex URL…", text: $mangaURL)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .lineLimit(1)
+                    .submitLabel(.go)
+                    .onSubmit { Task { await loadManga() } }
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 13)
+                    .frame(minWidth: 0)
+                    .background(Color(uiColor: .tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 11))
+
                 Button("Paste") {
                     if let value = UIPasteboard.general.string { mangaURL = value }
                 }
                 .font(.subheadline.weight(.semibold))
-            }
-            HStack(spacing: 10) {
-                TextField("https://mangadex.org/title/…", text: $mangaURL, axis: .vertical)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .lineLimit(1...3)
-                    .submitLabel(.go)
-                    .onSubmit { Task { await loadManga() } }
-                if !mangaURL.isEmpty {
-                    Button { mangaURL = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 13)
+                .background(Color(uiColor: .tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 11))
+
+                Button {
+                    Task { await loadManga() }
+                } label: {
+                    HStack(spacing: 6) {
+                        if isLoading { ProgressView().tint(.white) }
+                        Text("Load")
                     }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 13)
+                    .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 11))
                 }
+                .disabled(isLoading || mangaURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            .padding(14)
-            .background(Color(uiColor: .tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-            Button {
-                Task { await loadManga() }
-            } label: {
-                HStack {
-                    if isLoading { ProgressView().tint(.white) }
-                    Text(isLoading ? "Loading series…" : "Load manga")
-                    Spacer()
-                    Image(systemName: "arrow.right")
-                }
-                .font(.headline)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .foregroundStyle(.white)
-                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 12))
-            }
-            .disabled(isLoading || mangaURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
-        .padding(18)
+        .padding(16)
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
     }
 
