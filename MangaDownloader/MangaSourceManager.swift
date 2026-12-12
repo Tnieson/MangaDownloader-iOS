@@ -172,6 +172,7 @@ private enum SourceRegistryError: LocalizedError {
 
 struct MangaSourceManagerView: View {
     @ObservedObject var store: MangaSourceStore
+    var onOpenWebsite: (URL) -> Void
     @State private var showingAddSource = false
 
     var body: some View {
@@ -235,6 +236,16 @@ struct MangaSourceManagerView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
+            Button {
+                if let url = URL(string: source.website) {
+                    onOpenWebsite(url)
+                }
+            } label: {
+                Image(systemName: "arrow.up.right.square")
+                    .font(.body)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Open " + source.name)
             Toggle(source.name, isOn: Binding(
                 get: { source.isEnabled },
                 set: { store.setEnabled($0, for: source) }
