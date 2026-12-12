@@ -18,14 +18,17 @@ struct OnePieceFansSourceAdapter: MangaSourceAdapter {
             throw SourceError.unavailableLanguage(language)
         }
 
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return groups.compactMap { item in
             guard let path = item["path"] as? String,
                   let title = item["title"] as? String,
                   !path.isEmpty else { return nil }
+            let displayTitle = "One Piece (\(title))"
+            guard term.isEmpty || displayTitle.localizedCaseInsensitiveContains(term) else { return nil }
             return MangaCatalogEntry(
                 id: sourceID + "|" + path,
                 sourceID: sourceID,
-                title: "One Piece (\(title))",
+                title: displayTitle,
                 description: "",
                 coverURL: URL(string: "https://one-piece-fans2.com/images/luffy.png"),
                 url: path
