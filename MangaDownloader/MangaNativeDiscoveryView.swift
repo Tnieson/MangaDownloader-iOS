@@ -23,6 +23,18 @@ struct MangaNativeDiscoveryView: View {
         sources.first { $0.id == selectedSourceID }
     }
 
+    /// A small, predictable cross-source search set avoids firing requests at the entire
+    /// catalogue while still checking several likely sources for popular titles.
+    private var preferredSources: [NyoraAvailableSource] {
+        let preferredIDs = ["data:mangafire"]
+        let preferredNames = ["mangapill", "weeb central"]
+        let preferred = sources.filter { source in
+            preferredIDs.contains(source.id)
+                || preferredNames.contains(where: { source.name.localizedCaseInsensitiveContains($0) })
+        }
+        return preferred.isEmpty ? Array(sources.prefix(3)) : preferred
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -90,6 +102,18 @@ struct MangaNativeDiscoveryView: View {
                     .foregroundStyle(.secondary)
             } else {
                 Menu {
+                    Button {
+                        selectedSourceID = "all"
+                        results = []
+                        errorMessage = nil
+                        Task { await search() }
+                    } label: {
+                        if selectedSourceID == "all" {
+                            Label("All preferred sources", systemImage: "checkmark")
+                        } else {
+                            Text("All preferred sources")
+                        }
+                    }
                     ForEach(sources) { source in
                         Button {
                             selectedSourceID = source.id
@@ -107,9 +131,9 @@ struct MangaNativeDiscoveryView: View {
                 } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(selectedSource?.name ?? "Choose a source")
+                            Text(selectedSourceID == "all" ? "All preferred sources" : (selectedSource?.name ?? "Choose a source"))
                                 .font(.body.weight(.semibold))
-                            Text(selectedSource?.language.uppercased() ?? "Source catalogue")
+                            Text(selectedSourceID == "all" ? "\(preferredSources.count) sources searched" : (selectedSource?.language.uppercased() ?? "Source catalogue"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -184,6 +208,10 @@ struct MangaNativeDiscoveryView: View {
                                     .foregroundStyle(.primary)
                                     .lineLimit(2)
                                     .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(sources.first(where: { $0.id == manga.sourceID })?.name ?? "Reader source")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                             }
                         }
                         .buttonStyle(.plain)
@@ -218,7 +246,7 @@ struct MangaNativeDiscoveryView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9))
                 VStack(alignment: .leading, spacing: 7) {
                     Text(manga.title).font(.title2.bold())
-                    Text(selectedSource?.name ?? "Online source")
+                    Text(sources.first(where: { $0.id == manga.sourceID })?.name ?? "Online source")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     if !manga.description.isEmpty {
@@ -305,10 +333,7 @@ struct MangaNativeDiscoveryView: View {
         do {
             sources = try await NyoraHelperService.shared.sourceCatalog()
             if selectedSourceID.isEmpty {
-                selectedSourceID = sources.first(where: { $0.id == "data:mangafire" })?.id
-                    ?? sources.first(where: { $0.name.localizedCaseInsensitiveContains("MangaPill") })?.id
-                    ?? sources.first(where: { $0.name.localizedCaseInsensitiveContains("Weeb Central") })?.id
-                    ?? sources.first?.id ?? ""
+                selectedSourceID = preferredSources.isEmpty ? (sources.first?.id ?? "") : "all"
             }
             isLoadingSources = false
             if !selectedSourceID.isEmpty {
@@ -328,13 +353,39 @@ struct MangaNativeDiscoveryView: View {
         errorMessage = nil
         results = []
         selectedManga = nil
-        do {
-            results = try await adapter(for: selectedSourceID).searchManga(query: term)
-            if results.isEmpty {
-                errorMessage = "No matches were returned by this source."
+        if selectedSourceID == "all" {
+            let adapters = preferredSources.map { adapter(for: $0.id) }
+            let batches = await withTaskGroup(of: [MangaCatalogEntry].self) { group in
+                for source in adapters {
+                    group.addTask {
+                        (try? await source.searchManga(query: term)) ?? []
+                    }
+                }
+                var collected: [[MangaCatalogEntry]] = []
+                for await batch in group {
+                    collected.append(batch)
+                }
+                return collected
             }
-        } catch {
-            errorMessage = error.localizedDescription
+            results = batches.flatMap { $0 }.sorted {
+                let titleOrder = $0.title.localizedCaseInsensitiveCompare($1.title)
+                if titleOrder == .orderedSame {
+                    return $0.sourceID < $1.sourceID
+                }
+                return titleOrder == .orderedAscending
+            }
+            if results.isEmpty {
+                errorMessage = "No matches were returned by the preferred sources. Try an individual source or another title."
+            }
+        } else {
+            do {
+                results = try await adapter(for: selectedSourceID).searchManga(query: term)
+                if results.isEmpty {
+                    errorMessage = "No matches were returned by this source."
+                }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
         isSearching = false
     }
