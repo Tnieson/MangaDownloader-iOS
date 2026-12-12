@@ -18,7 +18,17 @@ public final class MihonApiIntegrationTest {
             "{\"action\":\"searchManga\",\"extensionId\":\"fixture.keiyoushi.api\",\"query\":\"One Piece\"}"
         );
         assertContains(search, "\"ok\":true");
-        assertContains(search, "Search result: One Piece");
+        assertContains(search, "Search result page 1: One Piece");
+
+        String pageThree = ExtensionHost.dispatch(
+            "{\"action\":\"searchManga\",\"extensionId\":\"fixture.keiyoushi.api\",\"query\":\"One Piece\",\"page\":3}"
+        );
+        assertContains(pageThree, "\"ok\":true");
+        assertContains(pageThree, "Search result page 3: One Piece");
+        assertContains(
+            ExtensionHost.dispatch("{\"action\":\"searchManga\",\"extensionId\":\"fixture.keiyoushi.api\",\"query\":\"One Piece\",\"page\":0}"),
+            "positive integer"
+        );
 
         assertContains(
             ExtensionHost.dispatch("{\"action\":\"unloadExtension\",\"extensionId\":\"fixture.keiyoushi.api\"}"),
