@@ -1706,7 +1706,12 @@ private final class SpreadHostingController: UIHostingController<BookSpreadView>
         super.init(rootView: rootView)
         view.backgroundColor = .black
     }
-    @objc required dynamic init?(coder aDecoder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    @objc required dynamic init?(coder aDecoder: NSCoder) {
+        spreadIndex = 0
+        super.init(coder: aDecoder)
+        rootView = BookSpreadView(spread: BookSpread(leftPage: nil, rightPage: nil), wide: false)
+        view.backgroundColor = .black
+    }
 }
 
 private struct BookPageCurlView: UIViewControllerRepresentable {
