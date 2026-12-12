@@ -592,7 +592,7 @@ private struct MangaDexService {
                     language: item.attributes.translatedLanguage,
                     pages: item.attributes.pages,
                     externalURL: item.attributes.externalURL,
-                    groupNames: item.relationships.filter { $0.type == "scanlation_group" }.compactMap { $0.attributes?.name }
+                    groupNames: item.relationships.filter { $0.type == "scanlation_group" }.map { $0.attributes?.name ?? $0.id }
                 )
             }
             result.append(contentsOf: items)
@@ -875,9 +875,9 @@ private struct MangaReaderView: View {
                     VStack(spacing: 2) {
                         Text(record.seriesTitle).font(.headline).lineLimit(1)
                         Text("\(record.chapterTitle) · \(currentPage + 1)/\(max(pageURLs.count, 1))")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text("Scanlation: \(record.groupNames?.joined(separator: ", ") ?? "Not listed") · MangaDex")
-                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            .font(.caption).foregroundStyle(.secondary)
+                        Text("Scanlation: \(record.groupNames?.joined(separator: ", ") ?? "Not listed") · MangaDex")
+                            .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
                     }
                 }
             }
