@@ -7,7 +7,8 @@ PIN="845bdcac2c4627204cdb13372eeed2b4b30a2386"
 MODULE="$UPSTREAM/src/all/onepiecefans"
 BUILD="$ROOT/Runtime/KeiyoushiApiProbe/build"
 HOST="$BUILD/host-classes"
-API_CLASSES="$ROOT/.build/keiyoushi-api/target/classes"
+PROBE="$ROOT/Runtime/KeiyoushiApiProbe"
+API_CLASSES="$PROBE/target/classes"
 
 if [[ "$(git -C "$UPSTREAM" rev-parse HEAD)" != "$PIN" ]]; then
   echo "Keiyoushi checkout is not the pinned revision $PIN" >&2
