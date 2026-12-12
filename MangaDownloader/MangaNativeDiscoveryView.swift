@@ -5,6 +5,7 @@ struct MangaNativeDiscoveryView: View {
     var onManageSources: () -> Void
     var onImport: () -> Void
 
+    @State private var adapterRegistry = MangaSourceAdapterRegistry()
     @State private var sources: [NyoraAvailableSource] = []
     @State private var selectedSourceID = ""
     @State private var query = "One Piece"
@@ -287,6 +288,16 @@ struct MangaNativeDiscoveryView: View {
         source.language.isEmpty ? "" : " · " + source.language.uppercased()
     }
 
+    private func adapter(for sourceID: String) -> any MangaSourceAdapter {
+        if let existing = adapterRegistry.adapter(for: sourceID) {
+            return existing
+        }
+        let name = sources.first(where: { $0.id == sourceID })?.name ?? "Manga source"
+        let created = NyoraSourceAdapter(sourceID: sourceID, displayName: name)
+        adapterRegistry.register(created)
+        return created
+    }
+
     private func loadSources() async {
         isLoadingSources = true
         errorMessage = nil
@@ -317,11 +328,7 @@ struct MangaNativeDiscoveryView: View {
         results = []
         selectedManga = nil
         do {
-            let adapter = NyoraSourceAdapter(
-                sourceID: selectedSourceID,
-                displayName: selectedSource?.name ?? "Manga source"
-            )
-            results = try await adapter.searchManga(query: term)
+            results = try await adapter(for: selectedSourceID).searchManga(query: term)
             if results.isEmpty {
                 errorMessage = "No matches were returned by this source."
             }
@@ -337,11 +344,7 @@ struct MangaNativeDiscoveryView: View {
         isLoadingDetails = true
         errorMessage = nil
         do {
-            let adapter = NyoraSourceAdapter(
-                sourceID: manga.sourceID,
-                displayName: selectedSource?.name ?? "Manga source"
-            )
-            chapters = try await adapter.chapters(for: manga)
+            chapters = try await adapter(for: manga.sourceID).chapters(for: manga)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -352,11 +355,7 @@ struct MangaNativeDiscoveryView: View {
         readingChapterID = chapter.id
         errorMessage = nil
         do {
-            let adapter = NyoraSourceAdapter(
-                sourceID: chapter.sourceID,
-                displayName: selectedSource?.name ?? "Manga source"
-            )
-            let pages = try await adapter.pageURLs(for: chapter)
+            let pages = try await adapter(for: chapter.sourceID).pageURLs(for: chapter)
             guard !pages.isEmpty else {
                 throw NyoraHelperError.server("This chapter has no readable pages.")
             }
