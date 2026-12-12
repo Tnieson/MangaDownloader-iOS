@@ -10,6 +10,7 @@ struct MangaNativeDiscoveryView: View {
     @State private var sources: [NyoraAvailableSource] = []
     @AppStorage("manga.native.selectedSourceID") private var selectedSourceID = ""
     @State private var showingSourcePicker = false
+    @State private var showingKeiyoushiRepository = false
     @State private var sourceFilter = ""
     @State private var query = "One Piece"
     @State private var results: [MangaCatalogEntry] = []
@@ -71,6 +72,9 @@ struct MangaNativeDiscoveryView: View {
         .sheet(isPresented: $showingSourcePicker) {
             sourcePicker
         }
+        .sheet(isPresented: $showingKeiyoushiRepository) {
+            KeiyoushiRepositoryView()
+        }
         .task { await loadSources() }
     }
 
@@ -93,6 +97,11 @@ struct MangaNativeDiscoveryView: View {
             .buttonStyle(.borderedProminent)
             .accessibilityHint("Choose manga archives or page files from the Files app")
             Menu {
+                Button {
+                    showingKeiyoushiRepository = true
+                } label: {
+                    Label("Keiyoushi extensions", systemImage: "puzzlepiece.extension")
+                }
                 Button(action: onManageSources) {
                     Label("Manage websites", systemImage: "slider.horizontal.3")
                 }
