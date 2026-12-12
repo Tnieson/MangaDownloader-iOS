@@ -24,6 +24,7 @@ struct ContentView: View {
     @State private var isDownloading = false
     @State private var downloadProgress = 0.0
     @State private var activity: [String] = []
+    @AppStorage("manga.activity.history") private var activityHistoryStorage = "[]"
     @State private var errorMessage: String?
     @State private var readerRecord: LocalChapterRecord?
     @State private var onlineReader: MangaReaderChapter?
@@ -61,6 +62,8 @@ struct ContentView: View {
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         .preferredColorScheme(nil)
         .task { await refreshLibrary() }
+        .onAppear { restoreActivityHistory() }
+        .onChange(of: activity) { _, items in persistActivityHistory(items) }
         .fullScreenCover(item: $readerRecord) { record in
             MangaReaderView(record: record)
         }
@@ -656,6 +659,19 @@ struct ContentView: View {
             .foregroundStyle(selectedTab == tab ? Color.accentColor : Color.secondary)
         }
         .buttonStyle(.plain)
+    }
+
+    private func restoreActivityHistory() {
+        guard let data = activityHistoryStorage.data(using: .utf8),
+              let saved = try? JSONDecoder().decode([String].self, from: data) else { return }
+        activity = Array(saved.prefix(100))
+    }
+
+    private func persistActivityHistory(_ items: [String]) {
+        let recent = Array(items.prefix(100))
+        guard let data = try? JSONEncoder().encode(recent),
+              let encoded = String(data: data, encoding: .utf8) else { return }
+        activityHistoryStorage = encoded
     }
 
     private func loadManga() async {
