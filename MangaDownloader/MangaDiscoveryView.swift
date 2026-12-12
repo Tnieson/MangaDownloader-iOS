@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MangaDiscoveryView: View {
     var onSelect: (String) -> Void
+    var isEnabled: Bool = true
     @State private var query = ""
     @State private var results: [DiscoveryManga] = []
     @State private var isSearching = false
@@ -26,10 +27,15 @@ struct MangaDiscoveryView: View {
                     else { Image(systemName: "magnifyingglass").frame(width: 44, height: 44) }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(isSearching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(!isEnabled || isSearching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            Label("Native catalog: MangaDex", systemImage: "books.vertical.fill")
-                .font(.caption).foregroundStyle(.secondary)
+            if isEnabled {
+                Label("Native catalog: MangaDex", systemImage: "books.vertical.fill")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Label("MangaDex search is disabled in Settings → Sources.", systemImage: "pause.circle")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if let errorMessage {
                 Text(errorMessage).font(.caption).foregroundStyle(.red)
             }
@@ -76,7 +82,7 @@ struct MangaDiscoveryView: View {
 
     private func search() async {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty, !isSearching else { return }
+        guard isEnabled, !term.isEmpty, !isSearching else { return }
         isSearching = true
         hasSearched = true
         errorMessage = nil
