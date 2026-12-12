@@ -114,8 +114,8 @@ struct ContentView: View {
                     in: RoundedRectangle(cornerRadius: 12)
                 )
             VStack(alignment: .leading, spacing: 2) {
-                Text("Manga Downloader").font(.headline.bold())
-                Text("Read it offline").font(.caption).foregroundStyle(.secondary)
+                Text("MANGA").font(.headline.black())
+                Text("Discover · Read · Collect").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -154,17 +154,22 @@ struct ContentView: View {
 
     private var seriesScreen: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Manga Downloader").font(.largeTitle.bold())
-                        Text("Discover manga, then browse chapters and read.")
-                            .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Discover").font(.largeTitle.black())
+                        Text("Find your next favorite manga")
+                            .font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Image(systemName: "arrow.down.to.line")
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(.tint)
+                    Button { selectedTab = 3 } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 42, height: 42)
+                            .background(Color(uiColor: .secondarySystemBackground), in: Circle())
+                    }
+                    .accessibilityLabel("Manage sources")
                 }
 
                 MangaDiscoveryView(isEnabled: sourceStore.sources.first(where: { $0.id == "mangadex" })?.isEnabled ?? true) { selectedURL in
@@ -172,36 +177,62 @@ struct ContentView: View {
                     Task { await loadManga() }
                 }
 
-                urlPanel
-
                 if let manga {
                     seriesDetails(manga)
                     chapterPanel
                 } else if !isLoading {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Label("How it works", systemImage: "info.circle")
-                            .font(.headline)
-                        Text("Search the catalog above or paste a MangaDex link. Other websites open in the built-in browser until a compatible native source connector is available.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack {
+                            Text("Explore sources").font(.title3.bold())
+                            Spacer()
+                            Button("Manage") { selectedTab = 3 }
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 10) {
+                                ForEach(sourceStore.enabledSources.filter { $0.id != "mangadex" }) { source in
+                                    Button {
+                                        if let url = URL(string: source.website) {
+                                            webSource = WebSource(url: url)
+                                        }
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            Image(systemName: "book.closed.fill")
+                                                .font(.title2)
+                                                .foregroundStyle(Color.red)
+                                            Text(source.name)
+                                                .font(.subheadline.weight(.semibold))
+                                                .foregroundStyle(.primary)
+                                                .lineLimit(1)
+                                            Text("Open source")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        .frame(width: 126, height: 94, alignment: .leading)
+                                        .padding(12)
+                                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
                     }
-                    .padding(18)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
                 }
 
                 HStack {
                     Spacer()
-                    Link("Content provided by MangaDex", destination: URL(string: "https://mangadex.org")!)
+                    Link("Catalog powered by MangaDex", destination: URL(string: "https://mangadex.org")!)
                     Spacer()
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 20)
+            .padding(.horizontal, 18)
+            .padding(.top, 18)
+            .padding(.bottom, 28)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .background(Color(uiColor: .systemBackground))
     }
 
     private var urlPanel: some View {
