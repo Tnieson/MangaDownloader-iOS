@@ -351,10 +351,22 @@ struct ContentView: View {
                     ForEach(library.records) { record in
                         Button { readerRecord = record } label: {
                             HStack(spacing: 14) {
-                                RoundedRectangle(cornerRadius: 10)
-                                    .fill(Color.accentColor.opacity(0.12))
+                                if let coverString = record.coverURL, let coverURL = URL(string: coverString) {
+                                    AsyncImage(url: coverURL) { image in
+                                        image.resizable().scaledToFill()
+                                    } placeholder: {
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .fill(Color.accentColor.opacity(0.12))
+                                            .overlay(Image(systemName: "book.pages").foregroundStyle(.tint))
+                                    }
                                     .frame(width: 62, height: 82)
-                                    .overlay(Image(systemName: "book.pages").font(.title2).foregroundStyle(.tint))
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                                } else {
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .fill(Color.accentColor.opacity(0.12))
+                                        .frame(width: 62, height: 82)
+                                        .overlay(Image(systemName: "book.pages").font(.title2).foregroundStyle(.tint))
+                                }
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(record.seriesTitle).font(.headline).foregroundStyle(.primary)
                                     Text(record.chapterTitle).font(.subheadline).foregroundStyle(.secondary)
@@ -615,7 +627,8 @@ private struct MangaDexService {
             seriesTitle: series.title,
             chapterTitle: chapter.displayTitle,
             folderName: folder.lastPathComponent,
-            pageFiles: saved
+            pageFiles: saved,
+            coverURL: series.coverURL?.absoluteString
         )
     }
 
@@ -726,6 +739,7 @@ private struct LocalChapterRecord: Identifiable, Codable {
     let chapterTitle: String
     let folderName: String
     let pageFiles: [String]
+    let coverURL: String?
 }
 
 private final class MangaLibraryStore: ObservableObject {
