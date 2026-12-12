@@ -200,7 +200,7 @@ struct MangaNativeDiscoveryView: View {
                 } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(selectedSourceID == "all" ? "All compatible native sources" : (selectedSource?.name ?? "Choose a source"))
+                            Text(selectedSourceID == "all" ? "Recommended + enabled sources" : (selectedSource?.name ?? "Choose a source"))
                                 .font(.body.weight(.semibold))
                             Text(selectedSourceID == "all" ? "\(discoverySources.count) sources available" : (selectedSource?.language.uppercased() ?? "Source catalogue"))
                                 .font(.caption)
@@ -259,7 +259,7 @@ struct MangaNativeDiscoveryView: View {
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("All compatible native sources").font(.body.weight(.semibold))
+                                Text("Recommended + enabled sources").font(.body.weight(.semibold))
                                 Text(discoverySources.map(\.name).joined(separator: ", "))
                                     .font(.caption).foregroundStyle(.secondary)
                                     .lineLimit(2)
