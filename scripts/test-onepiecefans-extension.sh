@@ -21,6 +21,8 @@ if [[ ! -d "$MODULE" ]]; then
 fi
 
 # Build the real upstream extension module, not a hand-written approximation.
+# Release JARs are ProGuard-obfuscated, so the Java test validates the generated
+# entry point and metadata rather than expecting the original Kotlin class path.
 cd "$UPSTREAM"
 ./gradlew --no-daemon :src:all:onepiecefans:assembleRelease
 
