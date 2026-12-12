@@ -384,6 +384,20 @@ struct ContentView: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(isDownloading || (!chapter.isDownloadable && chapter.externalURL == nil))
+                        if chapter.isDownloadable, let series = manga {
+                            HStack {
+                                Spacer()
+                                Button {
+                                    onlineReader = OnlineReaderRequest(series: series, chapter: chapter)
+                                } label: {
+                                    Label("Read now", systemImage: "book.pages")
+                                        .font(.caption.weight(.semibold))
+                                }
+                                .buttonStyle(.bordered)
+                                .disabled(isDownloading)
+                            }
+                            .padding(.bottom, 8)
+                        }
                         if chapter.id != visibleChapters.last?.id { Divider() }
                     }
                 }
