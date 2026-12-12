@@ -15,6 +15,7 @@ plugins {
 
 keiyoushi {
     name = "Runtime Probe"
+    versionCode = 1
     contentWarning = ContentWarning.MIXED
     source {
         lang = "en"
