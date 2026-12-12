@@ -27,6 +27,10 @@ public final class ExtensionHostSmokeTest {
         String search = ExtensionHost.dispatch("{\"action\":\"searchManga\",\"extensionId\":\"fixture.echo\",\"query\":\"One Piece\"}");
         assertContains(search, "\"One Piece (fixture)\"");
         assertContains(ExtensionHost.dispatch("{\"action\":\"searchManga\",\"extensionId\":\"fixture.mihon.source\",\"query\":\"One Piece\"}"), "coroutine bridge");
+        // SourceFactory extensions may expose multiple language/provider instances.
+        // A valid non-first source ID must resolve; an unknown one must fail clearly.
+        assertContains(ExtensionHost.dispatch("{\"action\":\"searchManga\",\"extensionId\":\"fixture.mihon.factory\",\"sourceId\":\"4815162343\",\"query\":\"One Piece\"}"), "coroutine bridge");
+        assertContains(ExtensionHost.dispatch("{\"action\":\"searchManga\",\"extensionId\":\"fixture.mihon.factory\",\"sourceId\":\"missing-source\",\"query\":\"One Piece\"}"), "does not expose source ID: missing-source");
 
         assertContains(ExtensionHost.dispatch("{\"action\":\"unloadExtension\",\"extensionId\":\"fixture.echo\"}"), "\"ok\":true");
         assertContains(ExtensionHost.dispatch("{\"action\":\"unloadExtension\",\"extensionId\":\"fixture.mihon.source\"}"), "\"ok\":true");
