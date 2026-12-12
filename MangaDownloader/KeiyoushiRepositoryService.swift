@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 struct KeiyoushiRepositoryIndex: Sendable {
     let name: String
@@ -47,7 +48,8 @@ enum KeiyoushiRepositoryService {
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw RepositoryError.badResponse
         }
-        let root = try ProtoMessage(data: data)
+        let indexData = try decompressIfNeeded(data)
+        let root = try ProtoMessage(data: indexData)
         let listMessage = root.message(101)
         let extensions = (listMessage?.messages(1) ?? []).compactMap(parseExtension)
         guard !extensions.isEmpty else { throw RepositoryError.emptyIndex }
@@ -57,6 +59,25 @@ enum KeiyoushiRepositoryService {
             signingKey: root.string(3) ?? "",
             extensions: extensions
         )
+    }
+
+    private static func decompressIfNeeded(_ data: Data) throws -> Data {
+        guard data.count >= 2, data[data.startIndex] == 0x1f, data[data.startIndex + 1] == 0x8b else {
+            return data
+        }
+        var output: UnsafeMutablePointer<UInt8>?
+        var outputLength = 0
+        let status = data.withUnsafeBytes { rawBuffer in
+            gzip_decompress_buffer(
+                rawBuffer.bindMemory(to: UInt8.self).baseAddress,
+                data.count,
+                &output,
+                &outputLength
+            )
+        }
+        guard status == 0, let output else { throw RepositoryError.badResponse }
+        defer { free(output) }
+        return Data(bytes: output, count: outputLength)
     }
 
     private static func parseExtension(_ message: ProtoMessage) -> KeiyoushiExtension? {
