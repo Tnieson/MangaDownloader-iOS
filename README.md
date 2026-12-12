@@ -4,17 +4,21 @@ A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloade
 
 ## Current implementation
 
-- Responsive, edge-to-edge SwiftUI interface with Series, Library and Activity sections.
+- Adaptive interface with a Duo-friendly wider-layout breakpoint and horizontal edge-to-edge content.
 - MangaDex series and chapter URL loading through the public MangaDex API, with a visible MangaDex credit.
+- Other HTTP/HTTPS manga website URLs open in an in-app browser with address entry, reload, and swipe navigation. This makes the app useful for browsing sites that do not yet have a native downloader adapter.
 - Language selection, scanlation group filtering, and chapter selection (All / None), with group credits displayed in chapter details and the reader.
-- Sequential chapter-page downloads to the app's local Documents storage, with temporary API-failure retries and cleanup of incomplete chapters.
-- Offline chapter library with MangaDex cover artwork and a full-screen, swipe-through reader.
+- Sequential MangaDex chapter-page downloads to local Documents storage, with temporary API-failure retries and cleanup of incomplete chapters.
+- Offline chapter library with MangaDex cover artwork.
+- Full-screen manga reader using a native UIKit page-curl controller. On wider displays it presents a right-to-left two-page book spread, with the opening page by itself; on narrower displays it uses single-page reading.
 
 ## Current limitations
 
-This is an independent native iOS implementation, not a direct build of the upstream desktop application. The upstream project has hundreds of site adapters and a browser-backed downloader; those Go/browser components are not included in this iOS app. **At this stage, MangaDex is the first supported source.** Sites that require Chromium, JavaScript challenges or Cloudflare verification are not supported by this native downloader yet. The app does not include ads or paid access to MangaDex content. If a scanlation group requests removal of its work, that content must be removed or made unavailable.
+**MangaDex is currently the only source with native chapter-list and download integration.** Other sites open in the built-in browser, but their chapters are not yet parsed or downloaded into the offline library. The upstream desktop project has hundreds of site adapters and browser-backed downloader components; those Go/browser components are not included in this iOS app. Native adapters must be implemented and tested individually. Sites that require desktop Chromium, JavaScript challenges, or Cloudflare verification may not work reliably in the iOS browser.
 
-Downloads currently save the original page images individually. Archive export (CBZ/CBR/EPUB/PDF), background download scheduling, richer library management and additional site adapters are future work.
+The app is intended for free-to-read content and does not provide paid access, bypass subscriptions or paywalls, or remove DRM. Users should follow each site's terms and the rights holder's permissions.
+
+Downloads currently save original page images individually. Archive export (CBZ/CBR/EPUB/PDF), background download scheduling, persistent reading-position sync, and additional native site adapters remain future work. The page-curl reader currently handles downloaded image chapters; imported EPUB/PDF/CBZ reading is not yet implemented.
 
 ## Upstream project
 
