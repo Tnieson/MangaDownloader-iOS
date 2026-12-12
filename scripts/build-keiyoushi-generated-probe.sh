@@ -37,14 +37,11 @@ import keiyoushi.source.model.SMangaUpdate
 
 @Source
 abstract class RuntimeProbe : KeiSource() {
-    override suspend fun getPopularMangaList(page: Int) =
-        MangasPage(emptyList(), hasNextPage = false)
+    override suspend fun getPopularMangaList(page: Int) = MangasPage(emptyList(), hasNextPage = false)
 
-    override suspend fun getLatestMangaList(page: Int) =
-        MangasPage(emptyList(), hasNextPage = false)
+    override suspend fun getLatestMangaList(page: Int) = MangasPage(emptyList(), hasNextPage = false)
 
-    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) =
-        MangasPage(emptyList(), hasNextPage = false)
+    override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList) = MangasPage(emptyList(), hasNextPage = false)
 
     override suspend fun getMangaUpdate(
         manga: SManga,
