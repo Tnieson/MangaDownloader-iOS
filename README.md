@@ -4,16 +4,17 @@ A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloade
 
 ## Current implementation
 
-- Adaptive interface with a Duo-friendly wider-layout breakpoint and horizontal edge-to-edge content.
+- iPhone Duo-ready adaptive shell built with the iOS 27.1 SDK: the unfolded inner display uses a full-height navigation rail in both portrait and landscape, while the folded outer display returns to compact bottom navigation. Layout responds to the app window's size classes and safe areas rather than fixed device dimensions.
 - Persistent Source Manager in Settings with enable/disable controls for built-in source entries and custom website shortcuts that open in the in-app browser. MangaDex is currently the only native searchable catalog; other listed websites are browser access until separately permitted native connectors are implemented.
 - MangaDex title discovery and search with cover art, descriptions, and direct selection into the series/chapter workflow, plus URL-based loading through the public MangaDex API.
 - Other HTTP/HTTPS manga website URLs open in an in-app browser with address entry, reload, and swipe navigation. This makes the app useful for browsing sites that do not yet have a native downloader adapter.
 - Language selection, scanlation group filtering, and chapter selection (All / None), with group credits displayed in chapter details and the reader.
 - Sequential MangaDex chapter-page downloads to local Documents storage, with temporary API-failure retries and cleanup of incomplete chapters.
 - Online MangaDex chapter reader that retrieves the chapter page manifest first, then loads page images progressively as the reader displays them; it uses the same full-screen right-to-left page-curl and Duo two-page spread layout without first saving the whole chapter.
-- Offline chapter library with MangaDex cover artwork.
+- Offline chapter library with MangaDex cover artwork, adaptive card grids, ZIP/CBZ/PDF/image imports staged safely from Files and iCloud providers, and import progress/error feedback.
+- Followed manga shelf on Discover with saved titles and cover art.
 - Import user-provided ZIP/CBZ manga archives, PDF documents, and individual image pages into the built-in offline reader. ZIP/CBZ pages are sorted naturally and PDF pages are rendered into reader-ready images.
-- Full-screen manga reader using a native UIKit page-curl controller. On wider displays it presents a right-to-left two-page book spread, with the opening page by itself; on narrower displays it uses single-page reading.
+- Full-screen manga reader using a native UIKit page-curl controller. On unfolded Duo landscape it presents a right-to-left two-page book spread, with the opening page by itself; in portrait it uses a single full-display page. Reader controls include previous/next navigation and a page-position slider, and the reading position is preserved when switching between single-page and spread layouts.
 
 ## Current limitations
 
@@ -26,6 +27,10 @@ Downloads currently save original page images individually. Archive export (CBZ/
 ## Upstream project
 
 The interface workflow and feature direction are based on the open-source [elboletaire/manga-downloader](https://github.com/elboletaire/manga-downloader) project. This iOS repository is not affiliated with or endorsed by the upstream author. Please consult the upstream repository for its current license and notices before redistributing derivative upstream code.
+
+## iPhone Duo layout
+
+The project is built with Xcode 27.1 and the iOS 27.1 SDK. The app avoids fixed screen-size and device-orientation assumptions, uses regular/compact size classes for the main navigation, and extends the reader artwork behind the system safe area while keeping controls inset. The unfolded Duo uses a navigation rail and adaptive chapter/catalog grids; the portrait reader uses one page at a time, while landscape uses right-to-left two-page spreads. The GitHub-hosted `xcode-27` runner includes the iPhone Duo simulator runtime for future pose-by-pose validation.
 
 ## Build
 
