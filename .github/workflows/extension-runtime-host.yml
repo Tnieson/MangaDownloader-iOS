@@ -56,11 +56,14 @@ jobs:
           mvn -version
           bash scripts/test-keiyoushi-api.sh "$GITHUB_WORKSPACE/.build/keiyoushi-api"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install pinned core compile SDK
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -1)"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-37"
 
       - name: Compile actual Keiyoushi core and KeiSource
         working-directory: .build/keiyoushi-api
