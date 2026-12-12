@@ -111,8 +111,8 @@ struct MangaNativeDiscoveryView: View {
             KeiyoushiRepositoryView()
         }
         .task { await loadSources() }
-        .onChange(of: enabledSourcesStorage) { _, _ in Task { await loadRepositoryProviders() } }
-        .onChange(of: repositoryURL) { _, _ in Task { await loadRepositoryProviders() } }
+        .onChange(of: enabledSourcesStorage) { _, _ in Task { await loadRepositoryProviders(); if selectedSourceID == "all" { await search() } } }
+        .onChange(of: repositoryURL) { _, _ in Task { await loadRepositoryProviders(); if selectedSourceID == "all" { await search() } } }
     }
 
     private var header: some View {
