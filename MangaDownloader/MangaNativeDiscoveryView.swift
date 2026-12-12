@@ -336,16 +336,21 @@ struct MangaNativeDiscoveryView: View {
             } else if chapters.isEmpty {
                 ContentUnavailableView("No chapters available", systemImage: "text.book.closed")
             } else {
-                LazyVStack(spacing: 8) {
+                LazyVStack(spacing: 2) {
                     ForEach(chapters) { chapter in
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(chapter.title).font(.body.weight(.medium))
-                                if let number = chapter.chapterNumber {
-                                    Text("Chapter \(number)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(chapter.title).font(.subheadline.weight(.medium)).lineLimit(1)
+                                HStack(spacing: 6) {
+                                    if let number = chapter.chapterNumber {
+                                        Text("Chapter \(number)")
+                                    }
+                                    if let pageCount = chapter.pageCount {
+                                        Text("· \(pageCount) pages")
+                                    }
                                 }
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 4)
                             Button {
@@ -354,16 +359,19 @@ struct MangaNativeDiscoveryView: View {
                                 if readingChapterID == chapter.id {
                                     ProgressView().controlSize(.small)
                                 } else {
-                                    Label("Read", systemImage: "book.pages")
-                                        .font(.caption.weight(.semibold))
+                                    Image(systemName: "book.pages")
+                                        .font(.subheadline.weight(.semibold))
+                                        .frame(width: 30, height: 28)
                                 }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.borderless)
                             .tint(.accentColor)
                             .disabled(readingChapterID != nil)
+                            .accessibilityLabel("Read \(chapter.title)")
                         }
-                        .padding(12)
-                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .background(Color(uiColor: .secondarySystemBackground).opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
                     }
                 }
             }
