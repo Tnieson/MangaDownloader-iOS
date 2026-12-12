@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import WebKit
+import UniformTypeIdentifiers
 
 // MARK: - App shell
 
@@ -21,6 +22,7 @@ struct ContentView: View {
     @State private var errorMessage: String?
     @State private var readerRecord: LocalChapterRecord?
     @State private var webSource: WebSource?
+    @State private var isImportingFiles = false
 
     private let service = MangaDexService()
 
@@ -58,6 +60,13 @@ struct ContentView: View {
         }
         .fullScreenCover(item: $webSource) { source in
             InAppMangaBrowser(source: source)
+        }
+        .fileImporter(
+            isPresented: $isImportingFiles,
+            allowedContentTypes: [.zip, .pdf, .image, .item],
+            allowsMultipleSelection: true
+        ) { result in
+            handleImportedFiles(result)
         }
         .alert("Unable to load manga", isPresented: Binding(
             get: { errorMessage != nil },
@@ -397,11 +406,19 @@ struct ContentView: View {
     private var libraryScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("My Library").font(.largeTitle.bold())
-                Text("Downloaded chapters are stored on this iPhone for offline reading.")
+                HStack(alignment: .center) {
+                    Text("My Library").font(.largeTitle.bold())
+                    Spacer()
+                    Button { isImportingFiles = true } label: {
+                        Label("Import", systemImage: "square.and.arrow.down")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                Text("Downloaded chapters and imported books are stored on this iPhone for offline reading.")
                     .foregroundStyle(.secondary)
                 if library.records.isEmpty {
-                    ContentUnavailableView("Your library is empty", systemImage: "books.vertical", description: Text("Download chapters from the Series tab and they'll appear here."))
+                    ContentUnavailableView("Your library is empty", systemImage: "books.vertical", description: Text("Download chapters or tap Import to open ZIP, CBZ, PDF, or image files."))
                         .frame(maxWidth: .infinity, minHeight: 260)
                 } else {
                     ForEach(library.records) { record in
@@ -584,6 +601,28 @@ struct ContentView: View {
         isDownloading = false
         selectedChapterIDs.subtract(Set(requested.map(\.id)))
         selectedTab = 2
+    }
+
+    private func handleImportedFiles(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard !urls.isEmpty else { return }
+            Task {
+                for url in urls {
+                    do {
+                        let record = try MangaImportService.importFile(from: url)
+                        library.add(record)
+                        activity.insert("Imported \\(record.seriesTitle) · \\(record.pageFiles.count) pages", at: 0)
+                    } catch {
+                        activity.insert("Import failed: \\(error.localizedDescription)", at: 0)
+                        errorMessage = error.localizedDescription
+                    }
+                }
+                selectedTab = 1
+            }
+        case .failure(let error):
+            errorMessage = error.localizedDescription
+        }
     }
 
     private func refreshLibrary() async {
