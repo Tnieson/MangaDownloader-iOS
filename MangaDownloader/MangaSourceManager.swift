@@ -166,6 +166,7 @@ struct MangaSourceManagerView: View {
     var onBrowseNativeSources: () -> Void = {}
     var onOpenWebsite: (URL) -> Void
     @State private var showingAddSource = false
+    @State private var showingExtensionRepositories = false
 
     var body: some View {
         NavigationStack {
@@ -179,6 +180,17 @@ struct MangaSourceManagerView: View {
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
+                }
+
+                Section("Extension repositories") {
+                    Button {
+                        showingExtensionRepositories = true
+                    } label: {
+                        Label("Extension Repositories", systemImage: "puzzlepiece.extension")
+                    }
+                    Text("Add repositories, browse available extensions, and enable the providers you want to use. Android extensions still require an iOS-compatible execution layer before they can read chapters here.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 Section("Native reader sources") {
@@ -217,6 +229,9 @@ struct MangaSourceManagerView: View {
             .navigationTitle("Sources")
             .sheet(isPresented: $showingAddSource) {
                 AddMangaWebsiteView(store: store)
+            }
+            .sheet(isPresented: $showingExtensionRepositories) {
+                KeiyoushiRepositoryView()
             }
         }
     }
