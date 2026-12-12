@@ -147,7 +147,10 @@ struct ContentView: View {
             } else if selectedTab == 2 {
                 activityScreen
             } else {
-                MangaSourceManagerView(store: sourceStore) { url in
+                MangaSourceManagerView(
+                    store: sourceStore,
+                    onBrowseNativeSources: { selectedTab = 0 }
+                ) { url in
                     webSource = WebSource(url: url)
                 }
             }
