@@ -468,7 +468,11 @@ struct ContentView: View {
             if !availableLanguages.contains(selectedLanguage) {
                 selectedLanguage = availableLanguages.first ?? "en"
             }
-            selectedChapterIDs = Set(chapters.filter { $0.isDownloadable }.map(\.id))
+            if let targetChapterID = result.targetChapterID {
+                selectedChapterIDs = chapters.contains(where: { $0.id == targetChapterID && $0.isDownloadable }) ? [targetChapterID] : []
+            } else {
+                selectedChapterIDs = Set(chapters.filter { $0.isDownloadable }.map(\.id))
+            }
             activity.insert("Loaded \(result.series.title) · \(chapters.count) chapters", at: 0)
         } catch {
             errorMessage = error.localizedDescription
@@ -535,17 +539,19 @@ struct ContentView: View {
 private struct MangaDexService {
     private let base = URL(string: "https://api.mangadex.org")!
 
-    func loadSeries(from rawURL: String, language: String) async throws -> (series: MangaDexSeries, chapters: [MangaDexChapter], languages: [String]) {
+    func loadSeries(from rawURL: String, language: String) async throws -> (series: MangaDexSeries, chapters: [MangaDexChapter], languages: [String], targetChapterID: String?) {
         guard let url = URL(string: rawURL.trimmingCharacters(in: .whitespacesAndNewlines)),
               let host = url.host?.lowercased(), host == "mangadex.org" || host == "www.mangadex.org" else {
             throw MangaAppError.invalidURL
         }
         let parts = url.pathComponents
         var mangaID: String?
+        var targetChapterID: String?
         if let index = parts.firstIndex(of: "title"), parts.indices.contains(index + 1) {
             mangaID = parts[index + 1]
         } else if let index = parts.firstIndex(of: "chapter"), parts.indices.contains(index + 1) {
-            let chapter: ChapterLookup = try await get("/chapter/\(parts[index + 1])")
+            targetChapterID = parts[index + 1]
+            let chapter: ChapterLookup = try await get("/chapter/\(targetChapterID!)")
             mangaID = chapter.data.relationships.first(where: { $0.type == "manga" })?.id
         }
         guard let id = mangaID, UUID(uuidString: id) != nil else { throw MangaAppError.invalidURL }
@@ -566,7 +572,7 @@ private struct MangaDexService {
         let series = MangaDexSeries(id: id, title: title, description: description, coverURL: coverURL)
         let lang = languages.contains(language) ? language : (languages.first ?? "en")
         let feed = try await fetchChapters(mangaID: id, language: lang)
-        return (series, feed, languages)
+        return (series, feed, languages, targetChapterID)
     }
 
     func fetchChapters(mangaID: String, language: String) async throws -> [MangaDexChapter] {
