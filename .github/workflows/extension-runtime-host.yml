@@ -10,6 +10,7 @@ on:
       - "Runtime/KeiyoushiApiProbe/**"
       - "scripts/test-extension-host.sh"
       - "scripts/test-keiyoushi-api.sh"
+      - "scripts/build-keiyoushi-generated-probe.sh"
       - ".github/workflows/extension-runtime-host.yml"
 
 permissions:
@@ -41,6 +42,7 @@ jobs:
           sparse-checkout: |
             core
             stub
+            common
             compiler
             lint-rules
             gradle
@@ -69,3 +71,6 @@ jobs:
       - name: Compile actual Keiyoushi core and KeiSource
         working-directory: .build/keiyoushi-api
         run: ./gradlew --no-daemon :core:compileDebugKotlin
+
+      - name: Generate and compile a real Keiyoushi extension entry point
+        run: bash scripts/build-keiyoushi-generated-probe.sh "$GITHUB_WORKSPACE/.build/keiyoushi-api"
