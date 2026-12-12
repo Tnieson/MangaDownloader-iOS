@@ -271,6 +271,8 @@ struct MangaNativeDiscoveryView: View {
         } else if !isLoadingSources && !isSearching {
             ContentUnavailableView("Search for manga", systemImage: "books.vertical", description: Text("Choose a reader source and search for a title."))
                 .frame(maxWidth: .infinity, minHeight: 130)
+        } else {
+            EmptyView()
         }
     }
 
