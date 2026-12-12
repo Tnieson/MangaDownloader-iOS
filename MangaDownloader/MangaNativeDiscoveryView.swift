@@ -138,8 +138,8 @@ struct MangaNativeDiscoveryView: View {
             KeiyoushiRepositoryView()
         }
         .task { await loadSources() }
-        .onChange(of: enabledSourcesStorage) { _, _ in Task { await loadRepositoryProviders(); if selectedSourceID == "all" { await search() } } }
-        .onChange(of: repositoryURL) { _, _ in Task { await loadRepositoryProviders(); if selectedSourceID == "all" { await search() } } }
+        .onChange(of: enabledSourcesStorage) { _, _ in Task { await refreshRepositorySelection() } }
+        .onChange(of: repositoryURL) { _, _ in Task { await refreshRepositorySelection() } }
     }
 
     private var header: some View {
@@ -543,6 +543,19 @@ struct MangaNativeDiscoveryView: View {
             repositoryProviders = index.extensions.flatMap(\.sources)
         } catch {
             repositoryProviders = []
+        }
+    }
+
+    /// Keep the selected provider valid when repository settings change. In
+    /// particular, disabling a provider must not leave it silently searchable.
+    private func refreshRepositorySelection() async {
+        await loadRepositoryProviders()
+        if selectedSourceID != "all",
+           !discoverySources.contains(where: { $0.id == selectedSourceID }) {
+            selectedSourceID = discoverySources.isEmpty ? "" : "all"
+        }
+        if selectedSourceID == "all" {
+            await search()
         }
     }
 
