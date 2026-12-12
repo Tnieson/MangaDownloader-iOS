@@ -102,7 +102,9 @@ enum MangaImportService {
         let containerData = try Data(contentsOf: containerURL)
         try? FileManager.default.removeItem(at: containerURL)
         let containerParser = EPUBContainerParser()
-        guard XMLParser(data: containerData).parse(),
+        let containerXMLParser = XMLParser(data: containerData)
+        containerXMLParser.delegate = containerParser
+        guard containerXMLParser.parse(),
               let packagePath = containerParser.packagePath else { throw ImportError.invalidEPUB }
 
         guard let packageEntry = archive[packagePath] else { throw ImportError.invalidEPUB }
