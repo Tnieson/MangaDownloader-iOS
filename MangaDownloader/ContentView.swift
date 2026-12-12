@@ -269,7 +269,7 @@ struct ContentView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("All") { selectedChapterIDs = Set(chapters.map(\.id)) }
+                Button("All") { selectedChapterIDs = Set(chapters.filter { $0.externalURL == nil && $0.pages > 0 }.map(\.id)) }
                 Button("None") { selectedChapterIDs.removeAll() }
             }
             .buttonStyle(.borderless)
@@ -305,7 +305,7 @@ struct ContentView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .disabled(isDownloading)
+                        .disabled(isDownloading || chapter.externalURL != nil || chapter.pages == 0)
                         if chapter.id != chapters.last?.id { Divider() }
                     }
                 }
@@ -459,7 +459,7 @@ struct ContentView: View {
             if !availableLanguages.contains(selectedLanguage) {
                 selectedLanguage = availableLanguages.first ?? "en"
             }
-            selectedChapterIDs = Set(chapters.map(\.id))
+            selectedChapterIDs = Set(chapters.filter { $0.externalURL == nil && $0.pages > 0 }.map(\.id))
             activity.insert("Loaded \(result.series.title) · \(chapters.count) chapters", at: 0)
         } catch {
             errorMessage = error.localizedDescription
@@ -473,7 +473,7 @@ struct ContentView: View {
         isLoading = true
         do {
             chapters = try await service.fetchChapters(mangaID: manga.id, language: selectedLanguage)
-            selectedChapterIDs = Set(chapters.map(\.id))
+            selectedChapterIDs = Set(chapters.filter { $0.externalURL == nil && $0.pages > 0 }.map(\.id))
             activity.insert("Loaded \(chapters.count) chapters · \(languageName(selectedLanguage))", at: 0)
         } catch {
             errorMessage = error.localizedDescription
