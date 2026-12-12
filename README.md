@@ -6,7 +6,7 @@ A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloade
 
 - Responsive, edge-to-edge SwiftUI interface with Series, Library and Activity sections.
 - MangaDex series and chapter URL loading through the public MangaDex API, with a visible MangaDex credit.
-- Language and chapter selection (All / None), with scanlation group names displayed in chapter details and the reader.
+- Language selection, scanlation group filtering, and chapter selection (All / None), with group credits displayed in chapter details and the reader.
 - Sequential chapter-page downloads to the app's local Documents storage, with temporary API-failure retries and cleanup of incomplete chapters.
 - Offline chapter library with MangaDex cover artwork and a full-screen, swipe-through reader.
 
