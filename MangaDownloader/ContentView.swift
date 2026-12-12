@@ -604,13 +604,7 @@ private struct MangaDexService {
                 guard let url = URL(string: feed.baseURL + "/data/" + feed.chapter.hash + "/" + name) else {
                     throw MangaAppError.downloadFailed
                 }
-                var request = URLRequest(url: url)
-                request.timeoutInterval = 45
-                request.setValue("Manga Downloader iOS", forHTTPHeaderField: "User-Agent")
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard let http = response as? HTTPURLResponse, http.statusCode == 200, !data.isEmpty else {
-                    throw MangaAppError.downloadFailed
-                }
+                let data = try await fetchPage(from: url)
                 let filename = String(format: "%03d", index + 1) + "-" + URL(fileURLWithPath: name).lastPathComponent
                 try data.write(to: folder.appendingPathComponent(filename), options: .atomic)
                 saved.append(filename)
@@ -628,6 +622,30 @@ private struct MangaDexService {
             pageFiles: saved,
             coverURL: series.coverURL?.absoluteString
         )
+    }
+
+    private func fetchPage(from url: URL) async throws -> Data {
+        for attempt in 0..<3 {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 45
+            request.setValue("Manga Downloader iOS", forHTTPHeaderField: "User-Agent")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw MangaAppError.downloadFailed
+            }
+            if http.statusCode == 429 || (500..<600).contains(http.statusCode) {
+                if attempt < 2 {
+                    try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 800_000_000)
+                    continue
+                }
+                throw MangaAppError.downloadFailed
+            }
+            guard http.statusCode == 200, !data.isEmpty else {
+                throw MangaAppError.downloadFailed
+            }
+            return data
+        }
+        throw MangaAppError.downloadFailed
     }
 
     private func libraryFolder(series: MangaDexSeries, chapter: MangaDexChapter) throws -> URL {
