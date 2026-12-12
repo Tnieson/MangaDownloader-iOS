@@ -10,7 +10,14 @@ import kotlinx.coroutines.runBlocking
  */
 object MihonCoroutineBridge {
     @JvmStatic
-    fun searchTitles(source: Source, query: String): List<String> = runBlocking {
-        source.getSearchManga(1, query, FilterList()).mangas.map { it.title }
+    fun searchTitles(source: Source, query: String): List<String> =
+        searchTitles(source, query, 1)
+
+    @JvmStatic
+    fun searchTitles(source: Source, query: String, page: Int): List<String> {
+        require(page >= 1) { "Search page must be a positive integer." }
+        return runBlocking {
+            source.getSearchManga(page, query, FilterList()).mangas.map { it.title }
+        }
     }
 }
