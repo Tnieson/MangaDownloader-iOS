@@ -49,7 +49,10 @@ See [EXTENSION_API_COMPATIBILITY.md](EXTENSION_API_COMPATIBILITY.md) for the det
 - [x] Fixture and Mihon entry-point ABI tests pass in CI: [latest passing host test](https://github.com/Tnieson/MangaDownloader-iOS/actions/runs/48939756388).
 - [x] Verify the extension fixture classes are loaded from the test JAR rather than the host test classpath.
 - [x] Add a reflection adapter for the public Mihon `Source` / `SourceFactory` binary names, with test-only ABI-shaped fixtures for direct source and legacy factory entry points.
-- [ ] Replace test-only stand-in interfaces with actual pinned Mihon/Keiyoushi API artifacts and load a real generated Keiyoushi entry point. The current tests are ABI-shape tests only.
+- [x] Compile the pinned Keiyoushi `Source`, `SourceFactory`, and model API sources from `extensions-source@845bdcac2c4627204cdb13372eeed2b4b30a2386` in CI; keep API classes in the parent host classpath.
+- [x] Add a Kotlin coroutine bridge and verify a suspend `Source.getSearchManga` call reaches the source instance from an extension JAR.
+- [ ] Compile Keiyoushi core's real `KeiSource` implementation and its Android/runtime dependencies.
+- [ ] Build the actual KSP-generated `keiyoushi.source.Generated` class and load a genuine Keiyoushi extension APK. The current generated class/source are contract fixtures, not a real repository extension.
 
 ### Stage 2 — iOS JVM proof
 
@@ -85,7 +88,7 @@ See [EXTENSION_API_COMPATIBILITY.md](EXTENSION_API_COMPATIBILITY.md) for the det
 
 - The current Keiyoushi catalogue parser only reads repository metadata. It does not execute JARs.
 - The current Discover bridge matches provider names to existing Nyora native connectors; it is temporary and is not extension compatibility.
-- The Java host can reflectively enumerate Mihon `Source` and legacy `SourceFactory` entry points, but its CI tests use test-only stand-in interfaces. It is not yet compiled against the actual API artifacts and cannot execute current `KeiSource` suspend operations.
+- The Java host can enumerate Mihon `Source` and legacy `SourceFactory` entry points. CI compiles the pinned upstream Keiyoushi stub API source and exercises a Kotlin coroutine bridge against its suspend `Source` contract. The test entry point is a small contract fixture, not the actual KSP-generated class; full `KeiSource` core/runtime execution is still missing.
 - The fixture mirrors real manifest metadata names and the host tests the public entry-point shape, but still does not prove execution of a real extension.
 - The host currently uses a simple URLClassLoader and desktop JDK; it is not an extension sandbox and does not include AndroidCompat.
 - No JVM, Android compatibility layer, or Swift/JNI bridge is integrated into the app.
