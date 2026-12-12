@@ -31,7 +31,7 @@ struct MangaNativeDiscoveryView: View {
                     searchPanel
                     resultsPanel
                 }
-                Text("Third-party source availability can change. Only sources returned as available by the service are shown; adult and access-blocked sources are excluded.")
+                Text("Catalogue and image delivery use the Nyora public helper. This app does not host manga. Source availability can change; adult, broken, and access-blocked sources are excluded.")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
