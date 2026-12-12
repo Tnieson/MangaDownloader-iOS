@@ -189,6 +189,50 @@ struct ContentView: View {
                         }
                         .accessibilityLabel("Manage sources")
                     }
+                    Button {
+                        if let url = URL(string: "https://mangaplus.shueisha.co.jp/titles/100020") {
+                            webSource = WebSource(url: url)
+                        }
+                    } label: {
+                        HStack(spacing: 14) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 15)
+                                    .fill(Color.white.opacity(0.14))
+                                    .frame(width: 58, height: 68)
+                                Image(systemName: "sailboat.fill")
+                                    .font(.system(size: 27, weight: .semibold))
+                                    .foregroundStyle(.white)
+                            }
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("ONE PIECE")
+                                    .font(.system(.title3, design: .rounded).weight(.black))
+                                    .tracking(1.1)
+                                    .foregroundStyle(.white)
+                                Text("Read through the official MANGA Plus chapter list")
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.88))
+                                    .multilineTextAlignment(.leading)
+                                Text("OFFICIAL SOURCE  ·  ACCESS VARIES BY CHAPTER")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .tracking(0.5)
+                                    .foregroundStyle(.white.opacity(0.72))
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "arrow.up.right")
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            LinearGradient(colors: [Color(red: 0.72, green: 0.12, blue: 0.16), Color(red: 0.35, green: 0.04, blue: 0.08)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: RoundedRectangle(cornerRadius: 18)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open One Piece on official MANGA Plus")
+                    .disabled(!sourceStore.sources.first(where: { $0.id == "mangaplus" })!.isEnabled)
                     MangaDiscoveryView(isEnabled: sourceStore.sources.first(where: { $0.id == "mangadex" })?.isEnabled ?? true) { selectedURL in
                         mangaURL = selectedURL
                         Task { await loadManga() }
