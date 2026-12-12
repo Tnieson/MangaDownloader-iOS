@@ -1439,7 +1439,11 @@ private struct OnlineMangaReaderView: View {
         var result: [BookSpread] = []
         var index = 0
         if separateFirstPage {
-            result.append(BookSpread(leftPage: nil, rightPage: pages[0]))
+            let coverOnLeft = readingDirection == "ltr"
+            result.append(BookSpread(
+                leftPage: coverOnLeft ? pages[0] : nil,
+                rightPage: coverOnLeft ? nil : pages[0]
+            ))
             index = 1
         }
         while index < pages.count {
