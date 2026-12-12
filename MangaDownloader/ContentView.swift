@@ -26,22 +26,27 @@ struct ContentView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width >= 620
+            // Use the available shape, not a fixed width, to choose navigation.
+            // The unfolded Duo can be wide in portrait; it still deserves a full-width menu.
+            let landscape = geometry.size.width > geometry.size.height
             Group {
-                if wide {
+                if landscape {
                     HStack(spacing: 0) {
-                        sidebar.frame(width: 230)
+                        sidebar
+                            .frame(width: min(max(geometry.size.width * 0.22, 190), 250))
                         Divider()
                         mainContent
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 } else {
                     VStack(spacing: 0) {
                         mainContent
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                         bottomBar
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(width: geometry.size.width, height: geometry.size.height)
             .background(Color(uiColor: .systemBackground))
         }
         .ignoresSafeArea(.container, edges: .horizontal)
@@ -169,8 +174,8 @@ struct ContentView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 22)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -477,9 +482,10 @@ struct ContentView: View {
             Spacer()
             bottomButton("Activity", icon: "clock.arrow.circlepath", tab: 2)
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 20)
         .padding(.top, 10)
         .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
         .background(.bar)
     }
 
