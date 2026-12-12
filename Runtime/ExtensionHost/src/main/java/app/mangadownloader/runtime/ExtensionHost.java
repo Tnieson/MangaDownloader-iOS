@@ -2,7 +2,6 @@ package app.mangadownloader.runtime;
 
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,10 +58,11 @@ public final class ExtensionHost {
 
     private static String load(String jarPath) throws Exception {
         ExtensionMetadata metadata = ExtensionMetadata.read(jarPath);
-        if (!("1.4".equals(metadata.extensionLibrary) ||
+        if (!("1.3".equals(metadata.extensionLibrary) ||
+              "1.4".equals(metadata.extensionLibrary) ||
               "1.5".equals(metadata.extensionLibrary) ||
               "1.6".equals(metadata.extensionLibrary))) {
-            throw new IllegalArgumentException("Fixture host accepts extension-lib 1.4–1.6 metadata only");
+            throw new IllegalArgumentException("Fixture host metadata gate accepts extension-lib 1.3–1.6 only; this is not a real compatibility guarantee");
         }
         URLClassLoader loader = new URLClassLoader(
             new URL[] { Paths.get(jarPath).toUri().toURL() },
@@ -120,8 +120,11 @@ public final class ExtensionHost {
     private static String metadataJson(ExtensionMetadata m) {
         return "{\"ok\":true,\"packageName\":" + MiniJson.quote(m.packageName) +
             ",\"extensionClass\":" + MiniJson.quote(m.extensionClass) +
+            ",\"extensionFactory\":" + MiniJson.quote(m.extensionFactory) +
             ",\"name\":" + MiniJson.quote(m.name) +
             ",\"version\":" + MiniJson.quote(m.version) +
-            ",\"extensionLibrary\":" + MiniJson.quote(m.extensionLibrary) + "}";
+            ",\"versionCode\":" + MiniJson.quote(m.versionCode) +
+            ",\"extensionLibrary\":" + MiniJson.quote(m.extensionLibrary) +
+            ",\"contentWarning\":" + MiniJson.quote(m.contentWarning) + "}";
     }
 }
