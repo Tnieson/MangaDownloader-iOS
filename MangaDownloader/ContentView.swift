@@ -12,6 +12,7 @@ struct ContentView: View {
     @StateObject private var sourceStore = MangaSourceStore()
     @State private var mangaURL = ""
     @AppStorage("manga.favoriteSeriesIDs") private var favoriteSeriesIDs = ""
+    @AppStorage("manga.favoriteSeriesDetails") private var favoriteSeriesDetails = "[]"
     @State private var selectedTab = 0
     @State private var manga: MangaDexSeries?
     @State private var chapters: [MangaDexChapter] = []
@@ -192,6 +193,7 @@ struct ContentView: View {
                         mangaURL = selectedURL
                         Task { await loadManga() }
                     }
+                    if !followedSeries.isEmpty { followedSection }
                     if !isLoading {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack {
@@ -289,11 +291,84 @@ struct ContentView: View {
         Set(favoriteSeriesIDs.split(separator: "|").map(String.init))
     }
 
+    private var followedSeries: [FavoriteSeriesInfo] {
+        guard let data = favoriteSeriesDetails.data(using: .utf8),
+              let values = try? JSONDecoder().decode([FavoriteSeriesInfo].self, from: data) else { return [] }
+        return values.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
     private func toggleFavorite(_ series: MangaDexSeries) {
         var updated = favoriteSeries
-        if updated.contains(series.id) { updated.remove(series.id) }
-        else { updated.insert(series.id) }
+        var details = Dictionary(uniqueKeysWithValues: followedSeries.map { ($0.id, $0) })
+        if updated.contains(series.id) {
+            updated.remove(series.id)
+            details.removeValue(forKey: series.id)
+        } else {
+            updated.insert(series.id)
+            details[series.id] = FavoriteSeriesInfo(
+                id: series.id,
+                title: series.title,
+                description: series.description,
+                coverURL: series.coverURL?.absoluteString
+            )
+        }
         favoriteSeriesIDs = updated.sorted().joined(separator: "|")
+        if let data = try? JSONEncoder().encode(Array(details.values)),
+           let encoded = String(data: data, encoding: .utf8) {
+            favoriteSeriesDetails = encoded
+        }
+    }
+
+    private var followedSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Following").font(.title3.bold())
+                Spacer()
+                Text("\(followedSeries.count) titles").font(.caption).foregroundStyle(.secondary)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(followedSeries) { item in
+                        Button {
+                            mangaURL = "https://mangadex.org/title/\(item.id)"
+                            Task { await loadManga() }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 7) {
+                                if let raw = item.coverURL, let url = URL(string: raw) {
+                                    AsyncImage(url: url) { image in
+                                        image.resizable().scaledToFill()
+                                    } placeholder: {
+                                        RoundedRectangle(cornerRadius: 10).fill(Color(uiColor: .tertiarySystemFill))
+                                    }
+                                    .frame(width: 112, height: 158)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                                } else {
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .fill(Color(uiColor: .tertiarySystemFill))
+                                        .frame(width: 112, height: 158)
+                                        .overlay(Image(systemName: "book.closed").font(.title2).foregroundStyle(.secondary))
+                                }
+                                Text(item.title).font(.caption.weight(.semibold))
+                                    .foregroundStyle(.primary).lineLimit(2)
+                                    .frame(width: 112, alignment: .leading)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                var updated = favoriteSeries
+                                updated.remove(item.id)
+                                favoriteSeriesIDs = updated.sorted().joined(separator: "|")
+                                favoriteSeriesDetails = (try? JSONEncoder().encode(followedSeries.filter { $0.id != item.id }))
+                                    .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+                            } label: {
+                                Label("Unfollow", systemImage: "heart.slash")
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func seriesDetails(_ series: MangaDexSeries) -> some View {
@@ -1054,6 +1129,13 @@ private struct MangaDexSeries {
     let description: String
     let coverURL: URL?
 }
+
+private struct FavoriteSeriesInfo: Codable, Identifiable {
+    let id: String
+    let title: String
+    let description: String
+    let coverURL: String?
+}
 private struct MangaDexChapter: Identifiable {
     let id: String
     let number: String
@@ -1218,7 +1300,7 @@ private struct MangaReaderView: View {
         GeometryReader { geometry in
             // Use the shape of the available window: Duo is regular in both size classes
             // when unfolded, but portrait reading remains a single full-screen page.
-            let wide = horizontalSizeClass == .regular && geometry.size.width > geometry.size.height
+            let wide = horizontalSizeClass == .regular && verticalSizeClass == .regular && geometry.size.width > geometry.size.height
             let spreads = makeSpreads(pages: pageURLs, wide: wide)
             ZStack {
                 Color.black.ignoresSafeArea()
