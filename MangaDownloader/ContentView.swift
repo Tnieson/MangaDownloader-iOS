@@ -1282,7 +1282,9 @@ private struct MangaReaderView: View {
                         .accessibilityLabel("Reading settings")
                     }
                     Spacer(minLength: 12)
-                    readerFooter(seriesTitle: record.seriesTitle, spreads: spreads, wide: wide)
+                    if pageLayout != "vertical" {
+                        readerFooter(seriesTitle: record.seriesTitle, spreads: spreads, wide: wide)
+                    }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
@@ -1313,20 +1315,34 @@ private struct MangaReaderView: View {
             }
             .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.85))
             HStack(spacing: 10) {
-                Button { currentPage = max(0, currentPage - 1) } label: {
-                    Image(systemName: "chevron.left").font(.headline).frame(width: 34, height: 34)
+                if readingDirection == "rtl" {
+                    Button { currentPage = min(currentPage + 1, max(spreads.count - 1, 0)) } label: {
+                        Image(systemName: "chevron.left").font(.headline).frame(width: 34, height: 34)
+                    }
+                    .disabled(currentPage >= spreads.count - 1)
+                } else {
+                    Button { currentPage = max(0, currentPage - 1) } label: {
+                        Image(systemName: "chevron.left").font(.headline).frame(width: 34, height: 34)
+                    }
+                    .disabled(currentPage <= 0)
                 }
-                .disabled(currentPage <= 0)
                 Slider(value: Binding(
                     get: { Double(min(currentPage, max(spreads.count - 1, 0))) },
                     set: { currentPage = Int($0.rounded()) }
                 ), in: 0...Double(max(spreads.count - 1, 0)), step: 1)
                 .tint(.white)
                 .disabled(spreads.count <= 1)
-                Button { currentPage = min(currentPage + 1, max(spreads.count - 1, 0)) } label: {
-                    Image(systemName: "chevron.right").font(.headline).frame(width: 34, height: 34)
+                if readingDirection == "rtl" {
+                    Button { currentPage = max(0, currentPage - 1) } label: {
+                        Image(systemName: "chevron.right").font(.headline).frame(width: 34, height: 34)
+                    }
+                    .disabled(currentPage <= 0)
+                } else {
+                    Button { currentPage = min(currentPage + 1, max(spreads.count - 1, 0)) } label: {
+                        Image(systemName: "chevron.right").font(.headline).frame(width: 34, height: 34)
+                    }
+                    .disabled(currentPage >= spreads.count - 1)
                 }
-                .disabled(currentPage >= spreads.count - 1)
             }
             .foregroundStyle(.white)
         }
@@ -1417,7 +1433,9 @@ private struct OnlineMangaReaderView: View {
                         .accessibilityLabel("Reading settings")
                     }
                     Spacer(minLength: 12)
-                    readerFooter(spreads: spreads, wide: wide)
+                    if pageLayout != "vertical" {
+                        readerFooter(spreads: spreads, wide: wide)
+                    }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
@@ -1449,20 +1467,34 @@ private struct OnlineMangaReaderView: View {
             }
             .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.85))
             HStack(spacing: 10) {
-                Button { currentPage = max(0, currentPage - 1) } label: {
-                    Image(systemName: "chevron.left").font(.headline).frame(width: 34, height: 34)
+                if readingDirection == "rtl" {
+                    Button { currentPage = min(currentPage + 1, max(spreads.count - 1, 0)) } label: {
+                        Image(systemName: "chevron.left").font(.headline).frame(width: 34, height: 34)
+                    }
+                    .disabled(currentPage >= spreads.count - 1)
+                } else {
+                    Button { currentPage = max(0, currentPage - 1) } label: {
+                        Image(systemName: "chevron.left").font(.headline).frame(width: 34, height: 34)
+                    }
+                    .disabled(currentPage <= 0)
                 }
-                .disabled(currentPage <= 0)
                 Slider(value: Binding(
                     get: { Double(min(currentPage, max(spreads.count - 1, 0))) },
                     set: { currentPage = Int($0.rounded()) }
                 ), in: 0...Double(max(spreads.count - 1, 0)), step: 1)
                 .tint(.white)
                 .disabled(spreads.count <= 1)
-                Button { currentPage = min(currentPage + 1, max(spreads.count - 1, 0)) } label: {
-                    Image(systemName: "chevron.right").font(.headline).frame(width: 34, height: 34)
+                if readingDirection == "rtl" {
+                    Button { currentPage = max(0, currentPage - 1) } label: {
+                        Image(systemName: "chevron.right").font(.headline).frame(width: 34, height: 34)
+                    }
+                    .disabled(currentPage <= 0)
+                } else {
+                    Button { currentPage = min(currentPage + 1, max(spreads.count - 1, 0)) } label: {
+                        Image(systemName: "chevron.right").font(.headline).frame(width: 34, height: 34)
+                    }
+                    .disabled(currentPage >= spreads.count - 1)
                 }
-                .disabled(currentPage >= spreads.count - 1)
             }
             .foregroundStyle(.white)
         }
