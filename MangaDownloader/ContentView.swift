@@ -156,77 +156,73 @@ struct ContentView: View {
     private var seriesScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Discover").font(.system(.largeTitle, design: .default).weight(.black))
-                        Text("Find your next favorite manga")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button { selectedTab = 3 } label: {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .frame(width: 42, height: 42)
-                            .background(Color(uiColor: .secondarySystemBackground), in: Circle())
-                    }
-                    .accessibilityLabel("Manage sources")
-                }
-
-                MangaDiscoveryView(isEnabled: sourceStore.sources.first(where: { $0.id == "mangadex" })?.isEnabled ?? true) { selectedURL in
-                    mangaURL = selectedURL
-                    Task { await loadManga() }
-                }
-
                 if let manga {
                     seriesDetails(manga)
                     chapterPanel
-                } else if !isLoading {
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack {
-                            Text("Explore sources").font(.title3.bold())
-                            Spacer()
-                            Button("Manage") { selectedTab = 3 }
-                                .font(.subheadline.weight(.semibold))
+                } else {
+                    HStack(alignment: .center) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Discover").font(.system(.largeTitle, design: .default).weight(.black))
+                            Text("Find your next favorite manga")
+                                .font(.subheadline).foregroundStyle(.secondary)
                         }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 10) {
-                                ForEach(sourceStore.enabledSources.filter { $0.id != "mangadex" }) { source in
-                                    Button {
-                                        if let url = URL(string: source.website) {
-                                            webSource = WebSource(url: url)
+                        Spacer()
+                        Button { selectedTab = 3 } label: {
+                            Image(systemName: "slider.horizontal.3")
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 42, height: 42)
+                                .background(Color(uiColor: .secondarySystemBackground), in: Circle())
+                        }
+                        .accessibilityLabel("Manage sources")
+                    }
+
+                    MangaDiscoveryView(isEnabled: sourceStore.sources.first(where: { $0.id == "mangadex" })?.isEnabled ?? true) { selectedURL in
+                        mangaURL = selectedURL
+                        Task { await loadManga() }
+                    }
+
+                    if !isLoading {
+                        VStack(alignment: .leading, spacing: 14) {
+                            HStack {
+                                Text("Explore sources").font(.title3.bold())
+                                Spacer()
+                                Button("Manage") { selectedTab = 3 }
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 10) {
+                                    ForEach(sourceStore.enabledSources.filter { $0.id != "mangadex" }) { source in
+                                        Button {
+                                            if let url = URL(string: source.website) {
+                                                webSource = WebSource(url: url)
+                                            }
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 8) {
+                                                Image(systemName: "book.closed.fill")
+                                                    .font(.title2).foregroundStyle(Color.red)
+                                                Text(source.name).font(.subheadline.weight(.semibold))
+                                                    .foregroundStyle(.primary).lineLimit(1)
+                                                Text("Open source").font(.caption2).foregroundStyle(.secondary)
+                                            }
+                                            .frame(width: 126, height: 94, alignment: .leading)
+                                            .padding(12)
+                                            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
                                         }
-                                    } label: {
-                                        VStack(alignment: .leading, spacing: 8) {
-                                            Image(systemName: "book.closed.fill")
-                                                .font(.title2)
-                                                .foregroundStyle(Color.red)
-                                            Text(source.name)
-                                                .font(.subheadline.weight(.semibold))
-                                                .foregroundStyle(.primary)
-                                                .lineLimit(1)
-                                            Text("Open source")
-                                                .font(.caption2)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        .frame(width: 126, height: 94, alignment: .leading)
-                                        .padding(12)
-                                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(.plain)
                                 }
                             }
                         }
                     }
-                }
 
-                HStack {
-                    Spacer()
-                    Link("Catalog powered by MangaDex", destination: URL(string: "https://mangadex.org")!)
-                    Spacer()
+                    HStack {
+                        Spacer()
+                        Link("Catalog powered by MangaDex", destination: URL(string: "https://mangadex.org")!)
+                        Spacer()
+                    }
+                    .font(.caption2).foregroundStyle(.tertiary)
                 }
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 18)
             .padding(.top, 18)
