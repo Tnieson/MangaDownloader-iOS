@@ -6,11 +6,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Reflective adapter for the Mihon entry-point contracts.
- *
- * The API interfaces must be supplied by the host runtime's parent classloader.
- * An extension must never be allowed to provide its own copy of Source/SourceFactory:
- * doing so would make an incompatible or spoofed API appear compatible.
+ * Reflective adapter for Mihon entry points.
+ * The API interfaces must be owned by the host parent classloader.
  */
 public final class MihonSourceAdapter {
     private static final String SOURCE_API = "eu.kanade.tachiyomi.source.Source";
@@ -33,6 +30,10 @@ public final class MihonSourceAdapter {
     private MihonSourceAdapter() {}
 
     public static List<SourceInfo> instantiate(Class<?> entryClass, ClassLoader extensionLoader) throws Exception {
+        return describeSources(instantiateObjects(entryClass, extensionLoader));
+    }
+
+    public static List<Object> instantiateObjects(Class<?> entryClass, ClassLoader extensionLoader) throws Exception {
         Object entry = entryClass.getDeclaredConstructor().newInstance();
         ClassLoader hostLoader = MihonSourceAdapter.class.getClassLoader();
         Class<?> sourceApi = optionalHostApi(SOURCE_API, hostLoader);
@@ -45,7 +46,7 @@ public final class MihonSourceAdapter {
         }
 
         if (sourceApi.isInstance(entry)) {
-            return Collections.singletonList(describe(entry));
+            return Collections.singletonList(entry);
         }
 
         if (factoryApi != null && factoryApi.isInstance(entry)) {
@@ -53,12 +54,12 @@ public final class MihonSourceAdapter {
             if (!(result instanceof List<?>)) {
                 throw new IllegalArgumentException("Mihon SourceFactory.createSources() did not return a List");
             }
-            List<SourceInfo> sources = new ArrayList<SourceInfo>();
+            List<Object> sources = new ArrayList<Object>();
             for (Object source : (List<?>) result) {
                 if (!sourceApi.isInstance(source)) {
                     throw new IllegalArgumentException("SourceFactory returned an object that does not implement the host Mihon Source API");
                 }
-                sources.add(describe(source));
+                sources.add(source);
             }
             return sources;
         }
@@ -66,6 +67,12 @@ public final class MihonSourceAdapter {
         throw new IllegalArgumentException(
             "Entry point does not implement the host eu.kanade.tachiyomi.source.Source or SourceFactory API."
         );
+    }
+
+    public static List<SourceInfo> describeSources(List<Object> sourceObjects) throws Exception {
+        List<SourceInfo> sources = new ArrayList<SourceInfo>();
+        for (Object source : sourceObjects) sources.add(describe(source));
+        return sources;
     }
 
     private static Class<?> optionalHostApi(String name, ClassLoader hostLoader) {
