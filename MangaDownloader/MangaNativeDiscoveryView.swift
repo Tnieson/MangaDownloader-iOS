@@ -1,5 +1,6 @@
 import SwiftUI
 
+@MainActor
 struct MangaNativeDiscoveryView: View {
     var onRead: (MangaReaderChapter) -> Void
     var onManageSources: () -> Void
