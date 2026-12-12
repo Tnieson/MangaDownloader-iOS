@@ -1,5 +1,11 @@
 import SwiftUI
 
+private struct KeiyoushiNativeSourceMatch: Identifiable {
+    let provider: KeiyoushiSource
+    let source: NyoraAvailableSource
+    var id: String { provider.id }
+}
+
 @MainActor
 struct MangaNativeDiscoveryView: View {
     var onRead: (MangaReaderChapter) -> Void
@@ -32,12 +38,12 @@ struct MangaNativeDiscoveryView: View {
 
     /// A repository provider can use the existing native connector only when the
     /// helper catalogue exposes the same source name. This does not execute its APK.
-    private var bridgedRepositorySources: [(provider: KeiyoushiSource, source: NyoraAvailableSource)] {
+    private var bridgedRepositorySources: [KeiyoushiNativeSourceMatch] {
         enabledRepositoryProviders.compactMap { provider in
             guard let source = sources.first(where: {
                 normalizedSourceName($0.name) == normalizedSourceName(provider.name)
             }) else { return nil }
-            return (provider, source)
+            return KeiyoushiNativeSourceMatch(provider: provider, source: source)
         }
     }
 
@@ -239,7 +245,7 @@ struct MangaNativeDiscoveryView: View {
                     }
                 }
                 Section("Enabled repository providers") {
-                    ForEach(bridgedRepositorySources, id: \.provider.id) { item in
+                    ForEach(bridgedRepositorySources) { item in
                         Button {
                             selectedSourceID = item.source.id
                             showingSourcePicker = false
