@@ -22,6 +22,7 @@ struct ContentView: View {
     @State private var activity: [String] = []
     @State private var errorMessage: String?
     @State private var readerRecord: LocalChapterRecord?
+    @State private var onlineReader: OnlineReaderRequest?
     @State private var webSource: WebSource?
     @State private var isImportingFiles = false
 
@@ -58,6 +59,9 @@ struct ContentView: View {
         .task { await refreshLibrary() }
         .fullScreenCover(item: $readerRecord) { record in
             MangaReaderView(record: record)
+        }
+        .fullScreenCover(item: $onlineReader) { request in
+            OnlineMangaReaderView(request: request)
         }
         .fullScreenCover(item: $webSource) { source in
             InAppMangaBrowser(source: source)
@@ -720,6 +724,13 @@ private struct MangaDexService {
             offset += 500
         }
         return result
+    }
+
+    func pageURLs(for chapter: MangaDexChapter) async throws -> [URL] {
+        let feed: AtHomeResponse = try await get("/at-home/server/\(chapter.id)")
+        return feed.chapter.data.compactMap { name in
+            URL(string: feed.baseURL + "/data/" + feed.chapter.hash + "/" + name)
+        }
     }
 
     func download(chapter: MangaDexChapter, series: MangaDexSeries) async throws -> LocalChapterRecord {
