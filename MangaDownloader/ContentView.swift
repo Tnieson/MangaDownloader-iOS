@@ -163,7 +163,7 @@ struct ContentView: View {
                         .foregroundStyle(.tint)
                 }
 
-                MangaDiscoveryView { selectedURL in
+                MangaDiscoveryView(isEnabled: sourceStore.sources.first(where: { $0.id == "mangadex" })?.isEnabled ?? true) { selectedURL in
                     mangaURL = selectedURL
                     Task { await loadManga() }
                 }
@@ -177,7 +177,7 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Label("How it works", systemImage: "info.circle")
                             .font(.headline)
-                        Text("Paste a manga link. MangaDex links can be downloaded for offline reading; other websites open in the built-in browser while we expand native source support.")
+                        Text("Search the catalog above or paste a MangaDex link. Other websites open in the built-in browser until a compatible native source connector is available.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
