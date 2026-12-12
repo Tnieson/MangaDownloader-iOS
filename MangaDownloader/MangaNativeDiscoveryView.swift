@@ -8,6 +8,9 @@ struct MangaNativeDiscoveryView: View {
 
     @State private var adapterRegistry = MangaSourceAdapterRegistry()
     @State private var sources: [NyoraAvailableSource] = []
+    @State private var repositoryProviders: [KeiyoushiSource] = []
+    @AppStorage("keiyoushi.enabledSources") private var enabledSourcesStorage = ""
+    @AppStorage("keiyoushi.repositoryURL") private var repositoryURL = KeiyoushiRepositoryIndex.defaultURL.absoluteString
     @AppStorage("manga.native.selectedSourceID") private var selectedSourceID = ""
     @State private var showingSourcePicker = false
     @State private var showingKeiyoushiRepository = false
@@ -21,6 +24,32 @@ struct MangaNativeDiscoveryView: View {
     @State private var isLoadingDetails = false
     @State private var readingChapterID: String?
     @State private var errorMessage: String?
+
+    private var enabledRepositoryProviders: [KeiyoushiSource] {
+        let enabledIDs = Set(enabledSourcesStorage.split(separator: "|").map(String.init))
+        return repositoryProviders.filter { enabledIDs.contains($0.id) }
+    }
+
+    /// A repository provider can use the existing native connector only when the
+    /// helper catalogue exposes the same source name. This does not execute its APK.
+    private var bridgedRepositorySources: [(provider: KeiyoushiSource, source: NyoraAvailableSource)] {
+        enabledRepositoryProviders.compactMap { provider in
+            guard let source = sources.first(where: {
+                normalizedSourceName($0.name) == normalizedSourceName(provider.name)
+            }) else { return nil }
+            return (provider, source)
+        }
+    }
+
+    private var discoverySources: [NyoraAvailableSource] {
+        var seen = Set<String>()
+        return (preferredSources + bridgedRepositorySources.map(\\.source)).filter { seen.insert($0.id).inserted }
+    }
+
+    private func normalizedSourceName(_ value: String) -> String {
+        value.lowercased().filter { $0.isLetter || $0.isNumber }
+            .replacingOccurrences(of: "english", with: "")
+    }
 
     private var selectedSource: NyoraAvailableSource? {
         sources.first { $0.id == selectedSourceID }
@@ -207,7 +236,35 @@ struct MangaNativeDiscoveryView: View {
                         }
                     }
                 }
-                Section("Available sources") {
+                Section("Enabled repository providers") {
+                    ForEach(bridgedRepositorySources, id: \\.provider.id) { item in
+                        Button {
+                            selectedSourceID = item.source.id
+                            showingSourcePicker = false
+                            Task { await search() }
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(item.provider.name).foregroundStyle(.primary)
+                                    Text("Keiyoushi · native connector available")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if selectedSourceID == item.source.id { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                            }
+                        }
+                    }
+                    ForEach(enabledRepositoryProviders.filter { provider in
+                        !bridgedRepositorySources.contains(where: { $0.provider.id == provider.id })
+                    }) { provider in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(provider.name).foregroundStyle(.primary)
+                            Text("Selected in repository · iOS connector not available yet")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Section("Available native sources") {
                     ForEach(filteredSources) { source in
                         Button {
                             selectedSourceID = source.id
@@ -406,9 +463,14 @@ struct MangaNativeDiscoveryView: View {
         errorMessage = nil
         do {
             sources = try await NyoraHelperService.shared.sourceCatalog()
+            if let repoURL = URL(string: repositoryURL), repoURL.scheme == "https", !enabledSourcesStorage.isEmpty {
+                repositoryProviders = try await KeiyoushiRepositoryService.fetchIndex(from: repoURL).extensions.flatMap(\\.sources)
+            } else {
+                repositoryProviders = []
+            }
             if selectedSourceID.isEmpty
                 || (selectedSourceID != "all" && !sources.contains(where: { $0.id == selectedSourceID })) {
-                selectedSourceID = preferredSources.isEmpty ? (sources.first?.id ?? "") : "all"
+                selectedSourceID = discoverySources.isEmpty ? (sources.first?.id ?? "") : "all"
             }
             isLoadingSources = false
             if !selectedSourceID.isEmpty {
@@ -429,7 +491,7 @@ struct MangaNativeDiscoveryView: View {
         results = []
         selectedManga = nil
         if selectedSourceID == "all" {
-            let adapters = preferredSources.map { adapter(for: $0.id) }
+            let adapters = discoverySources.map { adapter(for: $0.id) }
             let searchOutcome = await withTaskGroup(of: (entries: [MangaCatalogEntry], failed: Bool).self) { group in
                 for source in adapters {
                     group.addTask {
