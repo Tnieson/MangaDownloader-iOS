@@ -18,7 +18,7 @@ permissions:
 jobs:
   fixture-host:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Check out prototype branch
         uses: actions/checkout@v4
@@ -32,17 +32,36 @@ jobs:
       - name: Compile host and run isolated fixtures
         run: bash scripts/test-extension-host.sh
 
-      - name: Check out pinned Keiyoushi API source
+      - name: Check out pinned Keiyoushi source
         uses: actions/checkout@v4
         with:
           repository: keiyoushi/extensions-source
           ref: 845bdcac2c4627204cdb13372eeed2b4b30a2386
           path: .build/keiyoushi-api
           sparse-checkout: |
-            stub/src/main/java/eu/kanade/tachiyomi/source
+            core
+            stub
+            compiler
+            lint-rules
+            gradle
+            gradle.properties
+            settings.gradle.kts
+            build.gradle.kts
+            gradlew
+            .editorconfig
           persist-credentials: false
 
-      - name: Verify actual Keiyoushi API and suspend bridge
+      - name: Verify pinned API and host suspend search
         run: |
           mvn -version
           bash scripts/test-keiyoushi-api.sh "$GITHUB_WORKSPACE/.build/keiyoushi-api"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned core compile SDK
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Compile actual Keiyoushi core and KeiSource
+        working-directory: .build/keiyoushi-api
+        run: ./gradlew --no-daemon :core:compileDebugKotlin
