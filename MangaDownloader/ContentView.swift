@@ -1251,6 +1251,7 @@ private struct BookSpread {
 private struct MangaReaderView: View {
     let record: LocalChapterRecord
     @Environment(\.dismiss) private var dismiss
+    @State private var readerControlsVisible = true
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var currentPage = 0
@@ -1292,14 +1293,17 @@ private struct MangaReaderView: View {
                         }
                     }
                     .ignoresSafeArea()
+                    .simultaneousGesture(TapGesture().onEnded { toggleReaderControls() })
                 } else if !spreads.isEmpty {
                     BookPageCurlView(spreads: spreads, wide: wide, readingDirection: readingDirection, currentPage: $currentPage)
                         .id("\(wide)-\(readingDirection)-\(separateFirstPage)-\(pageLayout)")
                         .ignoresSafeArea()
+                        .simultaneousGesture(TapGesture().onEnded { toggleReaderControls() })
                 } else {
                     ContentUnavailableView("No readable pages", systemImage: "book.closed", description: Text("This chapter does not contain any pages."))
                         .foregroundStyle(.white)
                 }
+                if readerControlsVisible {
                 VStack(spacing: 0) {
                     HStack {
                         Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40) }
@@ -1322,6 +1326,8 @@ private struct MangaReaderView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
+                .transition(.opacity)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onAppear {
@@ -1342,6 +1348,12 @@ private struct MangaReaderView: View {
             ReaderPreferencesView()
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+    }
+
+    private func toggleReaderControls() {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            readerControlsVisible.toggle()
         }
     }
 
@@ -1441,6 +1453,7 @@ private struct MangaReaderView: View {
 private struct OnlineMangaReaderView: View {
     let request: MangaReaderChapter
     @Environment(\.dismiss) private var dismiss
+    @State private var readerControlsVisible = true
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var pageURLs: [URL] = []
@@ -1470,10 +1483,12 @@ private struct OnlineMangaReaderView: View {
                         }
                     }
                     .ignoresSafeArea()
+                    .simultaneousGesture(TapGesture().onEnded { toggleReaderControls() })
                 } else if !spreads.isEmpty {
                     BookPageCurlView(spreads: spreads, wide: wide, readingDirection: readingDirection, currentPage: $currentPage)
                         .id("\(wide)-\(readingDirection)-\(separateFirstPage)-\(pageLayout)")
                         .ignoresSafeArea()
+                        .simultaneousGesture(TapGesture().onEnded { toggleReaderControls() })
                 } else if isLoading {
                     VStack(spacing: 14) {
                         ProgressView().tint(.white)
@@ -1483,6 +1498,7 @@ private struct OnlineMangaReaderView: View {
                     ContentUnavailableView("Unable to load chapter", systemImage: "wifi.exclamationmark", description: Text(errorMessage ?? "Please try again."))
                         .foregroundStyle(.white)
                 }
+                if readerControlsVisible {
                 VStack(spacing: 0) {
                     HStack {
                         Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40) }
@@ -1505,6 +1521,8 @@ private struct OnlineMangaReaderView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
+                .transition(.opacity)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onAppear { isWideLayout = wide }
@@ -1523,6 +1541,12 @@ private struct OnlineMangaReaderView: View {
             ReaderPreferencesView()
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+    }
+
+    private func toggleReaderControls() {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            readerControlsVisible.toggle()
         }
     }
 
