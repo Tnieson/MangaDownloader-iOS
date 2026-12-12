@@ -101,12 +101,17 @@ struct KeiyoushiRepositoryView: View {
                                         }
                                         .padding(.vertical, 3)
                                     }
-                                    if item.isTorrent {
-                                        Label("Requires torrent capabilities", systemImage: "arrow.down.circle")
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
                                     Text("Package: \(item.packageName)")
                                         .font(.caption2.monospaced()).foregroundStyle(.tertiary)
+                                    if let jarURL = item.jarURL {
+                                        Label("JAR extension package available", systemImage: "shippingbox")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                        Text(jarURL.lastPathComponent)
+                                            .font(.caption2.monospaced()).foregroundStyle(.tertiary)
+                                    } else {
+                                        Label("No JAR package listed in this repository entry", systemImage: "exclamationmark.triangle")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
                                     if item.packageName.caseInsensitiveCompare("eu.kanade.tachiyomi.extension.all.onepiecefans") == .orderedSame {
                                         Label("Native iOS adapter available · English and Spanish", systemImage: "checkmark.circle.fill")
                                             .font(.caption).foregroundStyle(.green)
@@ -129,7 +134,7 @@ struct KeiyoushiRepositoryView: View {
                                         Label("Selection saved · native iOS support not available yet", systemImage: "info.circle")
                                             .font(.caption).foregroundStyle(.secondary)
                                             .padding(.top, 4)
-                                        Text("This Android extension cannot fetch chapters in the iOS app until a compatible native adapter is added.")
+                                        Text(item.jarURL == nil ? "This entry does not list an iOS-compatible JAR package. The app cannot run its Android APK directly." : "The JAR package is listed and can be downloaded once the iOS extension runtime is integrated. It is not executable in the app yet.")
                                             .font(.caption).foregroundStyle(.secondary)
                                     }
                                 } label: {
