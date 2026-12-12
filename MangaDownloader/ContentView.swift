@@ -89,9 +89,9 @@ struct ContentView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 26)
                 .padding(.bottom, 18)
-            navigationButton("Series", icon: "books.vertical.fill", tab: 0)
+            navigationButton("Discover", icon: "house.fill", tab: 0)
             navigationButton("Library", icon: "books.vertical", tab: 1)
-            navigationButton("Activity", icon: "clock.arrow.circlepath", tab: 2)
+            navigationButton("History", icon: "clock.arrow.circlepath", tab: 2)
             navigationButton("Settings", icon: "gearshape", tab: 3)
             Spacer()
             Text("Native iPhone edition")
@@ -115,7 +115,7 @@ struct ContentView: View {
                 )
             VStack(alignment: .leading, spacing: 2) {
                 Text("MANGA").font(.system(.headline, design: .default).weight(.black))
-                Text("Discover · Read · Collect").font(.caption).foregroundStyle(.secondary)
+                Text("READ YOUR WAY").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -553,11 +553,11 @@ struct ContentView: View {
 
     private var bottomBar: some View {
         HStack {
-            bottomButton("Series", icon: "books.vertical.fill", tab: 0)
+            bottomButton("Discover", icon: "house.fill", tab: 0)
             Spacer()
             bottomButton("Library", icon: "books.vertical", tab: 1)
             Spacer()
-            bottomButton("Activity", icon: "clock.arrow.circlepath", tab: 2)
+            bottomButton("History", icon: "clock.arrow.circlepath", tab: 2)
             Spacer()
             bottomButton("Settings", icon: "gearshape", tab: 3)
         }
