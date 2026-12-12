@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WebKit
 
 // MARK: - App shell
 
@@ -19,12 +20,13 @@ struct ContentView: View {
     @State private var activity: [String] = []
     @State private var errorMessage: String?
     @State private var readerRecord: LocalChapterRecord?
+    @State private var webSource: WebSource?
 
     private let service = MangaDexService()
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width >= 760
+            let wide = geometry.size.width >= 620
             Group {
                 if wide {
                     HStack(spacing: 0) {
@@ -48,6 +50,9 @@ struct ContentView: View {
         .task { await refreshLibrary() }
         .fullScreenCover(item: $readerRecord) { record in
             MangaReaderView(record: record)
+        }
+        .sheet(item: $webSource) { source in
+            InAppMangaBrowser(source: source)
         }
         .alert("Unable to load manga", isPresented: Binding(
             get: { errorMessage != nil },
@@ -147,7 +152,7 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Label("How it works", systemImage: "info.circle")
                             .font(.headline)
-                        Text("Paste a MangaDex series link, choose the chapters and language, then download them for offline reading. More site adapters will be added in later updates.")
+                        Text("Paste a manga link. MangaDex links can be downloaded for offline reading; other websites open in the built-in browser while we expand native source support.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -176,7 +181,7 @@ struct ContentView: View {
                 .font(.headline)
 
             HStack(spacing: 8) {
-                TextField("Paste a MangaDex URL…", text: $mangaURL)
+                TextField("Paste a manga website or MangaDex URL…", text: $mangaURL)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -488,6 +493,19 @@ struct ContentView: View {
 
     private func loadManga() async {
         guard !isLoading && !isDownloading else { return }
+        let trimmed = mangaURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        if let url = URL(string: normalized),
+           let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+           let host = url.host, host.contains(".") {
+            let normalizedHost = host.lowercased().replacingOccurrences(of: "www.", with: "")
+            if normalizedHost != "mangadex.org" {
+                webSource = WebSource(url: url)
+                activity.insert("Opened \(host) in the built-in browser", at: 0)
+                return
+            }
+            mangaURL = url.absoluteString
+        }
         isLoading = true
         manga = nil
         chapters = []
@@ -871,6 +889,79 @@ private final class MangaLibraryStore: ObservableObject {
     }
     private func save() {
         if let data = try? JSONEncoder().encode(records) { try? data.write(to: indexURL, options: .atomic) }
+    }
+}
+
+
+private struct WebSource: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+private struct InAppMangaBrowser: View {
+    let source: WebSource
+    @Environment(\.dismiss) private var dismiss
+    @State private var address: String
+    @State private var currentURL: URL
+
+    init(source: WebSource) {
+        self.source = source
+        _currentURL = State(initialValue: source.url)
+        _address = State(initialValue: source.url.absoluteString)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    TextField("Website address", text: $address)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .onSubmit { navigate() }
+                    Button("Go") { navigate() }.fontWeight(.semibold)
+                }
+                .padding(12)
+                MangaWebView(url: currentURL)
+                    .ignoresSafeArea(edges: .bottom)
+            }
+            .navigationTitle(currentURL.host ?? "Manga website")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Done") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        if let url = URL(string: address) { currentURL = url }
+                    } label: { Image(systemName: "arrow.clockwise") }
+                }
+            }
+        }
+    }
+
+    private func navigate() {
+        let value = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = value.contains("://") ? value : "https://" + value
+        guard let url = URL(string: normalized),
+              ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+              url.host != nil else { return }
+        currentURL = url
+        address = url.absoluteString
+    }
+}
+
+private struct MangaWebView: UIViewRepresentable {
+    let url: URL
+    func makeUIView(context: Context) -> WKWebView {
+        let view = WKWebView()
+        view.allowsBackForwardNavigationGestures = true
+        view.load(URLRequest(url: url))
+        return view
+    }
+    func updateUIView(_ view: WKWebView, context: Context) {
+        if view.url != url { view.load(URLRequest(url: url)) }
     }
 }
 
