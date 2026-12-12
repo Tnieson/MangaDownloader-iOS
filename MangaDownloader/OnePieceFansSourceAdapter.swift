@@ -27,7 +27,7 @@ struct OnePieceFansSourceAdapter: MangaSourceAdapter {
                 sourceID: sourceID,
                 title: "One Piece (\(title))",
                 description: "",
-                coverURL: baseURL.appendingPathComponent("images/luffy.png"),
+                coverURL: URL(string: "https://one-piece-fans2.com/images/luffy.png"),
                 url: path
             )
         }
