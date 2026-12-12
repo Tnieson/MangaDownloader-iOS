@@ -48,7 +48,7 @@
         <configuration>
           <jvmTarget>1.8</jvmTarget>
           <sourceDirs>
-            <sourceDir>${project.basedir}/src/main/kotlin</sourceDir>
+            <source>${project.basedir}/src/main/kotlin</source>
           </sourceDirs>
         </configuration>
       </plugin>
