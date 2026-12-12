@@ -61,6 +61,7 @@ KOTLIN
 cd "$UPSTREAM"
 ./gradlew --no-daemon :src:en:runtimeprobe:spotlessApply
 ./gradlew --no-daemon :src:en:runtimeprobe:compileReleaseKotlin
+./gradlew --no-daemon :src:en:runtimeprobe:assembleRelease
 
 GENERATED_ROOT="$MODULE/build/generated/ksp"
 GENERATED_SOURCE="$(find "$GENERATED_ROOT" -type f -path '*/release/kotlin/*' -name 'Generated.kt' -print -quit)"
@@ -85,3 +86,30 @@ fi
 
 echo "Real Keiyoushi KSP generated entry point compiled: $GENERATED_SOURCE"
 echo "Compiled entry point class: $GENERATED_CLASS"
+echo "--- Generated entry point source ---"
+cat "$GENERATED_SOURCE"
+
+APK="$(find "$MODULE/build/outputs/apk/release" -maxdepth 1 -type f -name '*.apk' -print -quit)"
+if [[ -z "$APK" ]]; then
+  echo "Keiyoushi probe APK was not produced." >&2
+  find "$MODULE/build/outputs" -type f -print | sort >&2 || true
+  exit 7
+fi
+
+python3 - "$APK" <<'PYTHON'
+import sys
+import zipfile
+
+apk = sys.argv[1]
+with zipfile.ZipFile(apk) as archive:
+    dex_files = [name for name in archive.namelist() if name.startswith("classes") and name.endswith(".dex")]
+    if not dex_files:
+        raise SystemExit("Probe APK contains no DEX bytecode.")
+    dex_bytes = b"".join(archive.read(name) for name in dex_files)
+    descriptor = b"Lkeiyoushi/source/Generated;"
+    if descriptor not in dex_bytes:
+        raise SystemExit("Probe APK DEX does not contain keiyoushi.source.Generated.")
+    print("Probe APK contains generated entry-point DEX descriptor:", descriptor.decode())
+    print("DEX files:", ", ".join(dex_files))
+print("Built extension APK:", apk)
+PYTHON
