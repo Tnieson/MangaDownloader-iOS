@@ -6,6 +6,7 @@ A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloade
 
 - iPhone Duo-ready adaptive shell built with the iOS 27.1 SDK: the unfolded inner display uses a full-height navigation rail in both portrait and landscape, while the folded outer display returns to compact bottom navigation. Layout responds to the app window's size classes and safe areas rather than fixed device dimensions.
 - Source Manager in Settings with enable/disable controls for publisher website shortcuts and custom browser shortcuts. Website entries are explicitly labeled browser-only and are not presented as native reader integrations.
+- Normalized native source-adapter contract for cross-source manga search, chapter listings, and ordered page manifests. The shared online page-curl reader now consumes a source-neutral chapter payload instead of MangaDex API models.
 - Other HTTP/HTTPS manga website URLs open in an in-app browser with address entry, reload, and swipe navigation. This makes the app useful for browsing sites that do not yet have a native downloader adapter.
 - Offline chapter library with adaptive card grids, ZIP/CBZ/PDF/image imports staged safely from Files and iCloud providers, and import progress/error feedback.
 - Import user-provided ZIP/CBZ manga archives, PDF documents, and individual image pages into the built-in offline reader. ZIP/CBZ pages are sorted naturally and PDF pages are rendered into reader-ready images.
@@ -13,7 +14,7 @@ A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloade
 
 ## Current limitations
 
-**There are currently no native online source adapters exposed in Discover.** Browser shortcuts remain available under Settings but are explicitly labeled as website-only. MangaDex has been removed from the default source list and from Discover; its older API and online-reader code has not yet been fully removed from the project while the source-independent reader architecture is being prepared. The local/offline reader and user imports remain available. New native connectors must be implemented and tested individually before they appear as reader sources.
+**There are currently no native online source adapters exposed in Discover.** The normalized adapter contract and source-neutral online reader payload are now in place, but no concrete online adapter has been verified and registered yet. Browser shortcuts remain available under Settings but are explicitly labeled as website-only. MangaDex has been removed from the default source list and from Discover; its legacy API models remain temporarily in the older chapter workflow, while the shared page-curl renderer no longer depends on them. The local/offline reader and user imports remain available. New native connectors must be implemented and tested individually before they appear as reader sources.
 
 The app is intended for free-to-read content and does not provide paid access, bypass subscriptions or paywalls, or remove DRM. Users should follow each site's terms and the rights holder's permissions.
 
