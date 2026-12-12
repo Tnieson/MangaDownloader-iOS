@@ -1581,19 +1581,6 @@ private struct OnlineMangaReaderView: View {
         return page / 2
     }
 
-    private func absolutePageIndex(for spread: Int, wide: Bool) -> Int {
-        guard wide else { return max(spread, 0) }
-        if separateFirstPage { return spread == 0 ? 0 : 1 + (spread - 1) * 2 }
-        return max(spread, 0) * 2
-    }
-
-    private func spreadIndex(for absolutePage: Int, wide: Bool) -> Int {
-        let page = max(absolutePage, 0)
-        guard wide else { return page }
-        if separateFirstPage { return page == 0 ? 0 : 1 + (page - 1) / 2 }
-        return page / 2
-    }
-
     private func makeSpreads(pages: [URL], wide: Bool) -> [BookSpread] {
         guard !pages.isEmpty else { return [] }
         if !wide { return pages.map { BookSpread(leftPage: nil, rightPage: $0) } }
