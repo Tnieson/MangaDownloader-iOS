@@ -1679,20 +1679,9 @@ private struct BookSpreadView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.black)
         } else if let url {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let image):
-                    image.resizable().scaledToFit()
-                case .failure:
-                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.white.opacity(0.7))
-                case .empty:
-                    ProgressView().tint(.white)
-                @unknown default:
-                    ProgressView().tint(.white)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black)
+            MangaRemoteImage(url: url, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.black)
         } else {
             Color.black
         }
