@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 // MARK: - App shell
 
 struct ContentView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @StateObject private var library = MangaLibraryStore()
     @StateObject private var sourceStore = MangaSourceStore()
     @State private var mangaURL = ""
@@ -32,30 +33,29 @@ struct ContentView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            // Use the available shape, not a fixed width, to choose navigation.
-            // The unfolded Duo can be wide in portrait; it still deserves a full-width menu.
-            let landscape = geometry.size.width > geometry.size.height
+            // Size classes describe the actual app window, unlike device orientation.
+            // The Duo's inner display can be regular-width in either portrait or landscape.
+            let usesExpandedNavigation = horizontalSizeClass == .regular
+            let sidebarWidth = min(max(geometry.size.width * 0.25, 232), 340)
             Group {
-                if landscape {
+                if usesExpandedNavigation {
                     HStack(spacing: 0) {
-                        sidebar
-                            .frame(width: min(max(geometry.size.width * 0.22, 190), 250))
+                        sidebar.frame(width: sidebarWidth)
                         Divider()
-                        mainContent
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        mainContent.frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 } else {
                     VStack(spacing: 0) {
-                        mainContent
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        mainContent.frame(maxWidth: .infinity, maxHeight: .infinity)
                         bottomBar
                     }
                 }
             }
-            .frame(width: geometry.size.width, height: geometry.size.height)
-            .background(Color(uiColor: .systemBackground))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         }
-        .ignoresSafeArea(.container, edges: .horizontal)
+        // Keep controls inside the system's potentially asymmetric safe area.
+        // Only backgrounds extend behind the status bar, camera and edge controls.
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         .preferredColorScheme(nil)
         .task { await refreshLibrary() }
@@ -102,7 +102,7 @@ struct ContentView: View {
                 .padding(18)
         }
         .frame(maxHeight: .infinity)
-        .background(Color(uiColor: .secondarySystemBackground))
+        .background(Color(uiColor: .secondarySystemBackground).ignoresSafeArea())
     }
 
     private var brandHeader: some View {
@@ -151,7 +151,7 @@ struct ContentView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemBackground))
+        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
     }
 
     private var seriesScreen: some View {
