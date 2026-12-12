@@ -244,8 +244,6 @@ struct ContentView: View {
                                 Task { await reloadChapters() }
                             }
                         }
-                    }
-                    .disabled(isLoading || isDownloading)
                     } label: {
                         Label(languageName(selectedLanguage), systemImage: "globe")
                             .font(.subheadline.weight(.medium))
@@ -253,6 +251,7 @@ struct ContentView: View {
                             .padding(.vertical, 8)
                             .background(Color.accentColor.opacity(0.12), in: Capsule())
                     }
+                    .disabled(isLoading || isDownloading)
                 }
                 Spacer(minLength: 0)
             }
