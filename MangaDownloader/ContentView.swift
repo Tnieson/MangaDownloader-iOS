@@ -200,8 +200,9 @@ struct ContentView: View {
                     .padding(.vertical, 13)
                     .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 11))
                 }
-                .disabled(isLoading || mangaURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(isLoading || isDownloading || mangaURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            .disabled(isDownloading)
         }
         .padding(16)
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
@@ -243,6 +244,8 @@ struct ContentView: View {
                                 Task { await reloadChapters() }
                             }
                         }
+                    }
+                    .disabled(isLoading || isDownloading)
                     } label: {
                         Label(languageName(selectedLanguage), systemImage: "globe")
                             .font(.subheadline.weight(.medium))
@@ -271,6 +274,7 @@ struct ContentView: View {
                 Button("None") { selectedChapterIDs.removeAll() }
             }
             .buttonStyle(.borderless)
+            .disabled(isDownloading)
 
             if chapters.isEmpty {
                 ContentUnavailableView("No chapters found", systemImage: "text.book.closed", description: Text("Try another language or series URL."))
@@ -302,6 +306,7 @@ struct ContentView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .disabled(isDownloading)
                         if chapter.id != chapters.last?.id { Divider() }
                     }
                 }
@@ -442,7 +447,7 @@ struct ContentView: View {
     }
 
     private func loadManga() async {
-        guard !isLoading else { return }
+        guard !isLoading && !isDownloading else { return }
         isLoading = true
         manga = nil
         chapters = []
@@ -465,7 +470,7 @@ struct ContentView: View {
     }
 
     private func reloadChapters() async {
-        guard let manga else { return }
+        guard let manga, !isLoading, !isDownloading else { return }
         isLoading = true
         do {
             chapters = try await service.fetchChapters(mangaID: manga.id, language: selectedLanguage)
