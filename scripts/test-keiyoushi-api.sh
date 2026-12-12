@@ -35,6 +35,12 @@ mvn -B -f "$PROBE/pom.xml" package dependency:build-classpath \
 DEPS="$(cat "$BUILD/dependencies.txt")"
 API_CLASSES="$BUILD/target/classes"
 
+if [[ ! -f "$API_CLASSES/eu/kanade/tachiyomi/source/Source.class" ]]; then
+  echo "Pinned Source API was not compiled into the host classpath." >&2
+  find "$API_CLASSES" -type f | sort | head -80 >&2 || true
+  exit 3
+fi
+
 mapfile -t MAIN_SOURCES < <(find "$ROOT/Runtime/ExtensionHost/src/main/java" -name '*.java' -type f | sort)
 "$JAVA_HOME/bin/javac" -source 8 -target 8 -encoding UTF-8 -cp "$API_CLASSES:$DEPS" -d "$HOST" "${MAIN_SOURCES[@]}"
 "$JAVA_HOME/bin/javac" -source 8 -target 8 -encoding UTF-8 -cp "$HOST:$API_CLASSES:$DEPS" -d "$HOST" \
