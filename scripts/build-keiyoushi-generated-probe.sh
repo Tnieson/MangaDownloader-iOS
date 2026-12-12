@@ -62,6 +62,7 @@ abstract class RuntimeProbe : KeiSource() {
 KOTLIN
 
 cd "$UPSTREAM"
+./gradlew --no-daemon :src:en:runtimeprobe:spotlessApply
 ./gradlew --no-daemon :src:en:runtimeprobe:compileReleaseKotlin
 
 GENERATED_ROOT="$MODULE/build/generated/ksp"
