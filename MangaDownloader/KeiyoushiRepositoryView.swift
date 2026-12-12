@@ -3,6 +3,7 @@ import SwiftUI
 @MainActor
 struct KeiyoushiRepositoryView: View {
     @State private var index: KeiyoushiRepositoryIndex?
+    @State private var nativeSources: [NyoraAvailableSource] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var searchText = ""
@@ -111,6 +112,12 @@ struct KeiyoushiRepositoryView: View {
                                             .padding(.top, 4)
                                         Text("The app uses its own iOS connector for catalogue, chapters, and pages. The Android package is not executed.")
                                             .font(.caption).foregroundStyle(.secondary)
+                                    } else if item.sources.contains(where: hasNativeConnector) {
+                                        Label("Native reader connector available", systemImage: "checkmark.circle.fill")
+                                            .font(.caption).foregroundStyle(.green)
+                                            .padding(.top, 4)
+                                        Text("A matching source is available in the app's native catalogue and can be selected in Discover. The Android package itself is not executed.")
+                                            .font(.caption).foregroundStyle(.secondary)
                                     } else {
                                         Label("Selection saved · native iOS support not available yet", systemImage: "info.circle")
                                             .font(.caption).foregroundStyle(.secondary)
@@ -165,6 +172,24 @@ struct KeiyoushiRepositoryView: View {
         }
     }
 
+    private func normalizedSourceName(_ value: String) -> String {
+        value.lowercased().filter { $0.isLetter || $0.isNumber }
+            .replacingOccurrences(of: "english", with: "")
+    }
+
+    private func normalizedLanguage(_ value: String) -> String {
+        let language = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return language.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? language
+    }
+
+    private func hasNativeConnector(_ provider: KeiyoushiSource) -> Bool {
+        nativeSources.contains { source in
+            source.canUseInNativeReader
+                && normalizedSourceName(source.name) == normalizedSourceName(provider.name)
+                && normalizedLanguage(source.language) == normalizedLanguage(provider.language)
+        }
+    }
+
     private func refresh() async {
         isLoading = true
         errorMessage = nil
@@ -174,6 +199,11 @@ struct KeiyoushiRepositoryView: View {
                 throw KeiyoushiRepositoryService.RepositoryError.badResponse
             }
             index = try await KeiyoushiRepositoryService.fetchIndex(from: url)
+            do {
+                nativeSources = try await NyoraHelperService.shared.sourceCatalog()
+            } catch {
+                nativeSources = []
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
