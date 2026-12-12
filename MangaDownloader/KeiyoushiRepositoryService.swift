@@ -100,7 +100,7 @@ enum KeiyoushiRepositoryService {
             name: message.string(1) ?? package,
             packageName: package,
             apkURL: URL(string: resources?.string(1) ?? ""),
-            jarURL: resources?.string(501).flatMap(URL.init(string:)),
+            jarURL: resources?.string(501).flatMap { URL(string: $0) },
             iconURL: URL(string: resources?.string(2) ?? ""),
             libraryVersion: message.string(4) ?? "",
             versionCode: message.varint(5) ?? 0,
