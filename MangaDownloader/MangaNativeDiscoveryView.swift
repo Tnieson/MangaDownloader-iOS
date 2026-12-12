@@ -227,6 +227,7 @@ struct MangaNativeDiscoveryView: View {
         .presentationDetents([.medium, .large])
     }
 
+    @ViewBuilder
     private var resultsPanel: some View {
         if let errorMessage {
             ContentUnavailableView("Unable to search", systemImage: "wifi.exclamationmark", description: Text(errorMessage))
