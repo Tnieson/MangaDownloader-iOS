@@ -41,9 +41,31 @@ public final class OnePieceFansJarIntegrationTest {
         assertContains(inspected, "\"extensionClass\":\"keiyoushi.source.Generated\"");
         assertContains(inspected, "\"extensionLibrary\":\"1.6\"");
 
+        // Probe real entry-point construction in the host, not just JAR metadata.
+        // If Android compatibility is missing, preserve the first concrete failure as a diagnostic.
+        String loaded = ExtensionHost.dispatch(
+            "{\\"action\\":\\"loadExtension\\",\\"jarPath\\":" +
+                MiniJson.quote(jarFile.getAbsolutePath()) + "}"
+        );
+        System.out.println("One Piece Fans actual host-load probe: " + loaded);
+        if (loaded.contains("\\"ok\\":true")) {
+            String sources = ExtensionHost.dispatch("{\\"action\\":\\"listSources\\"}");
+            System.out.println("One Piece Fans source enumeration probe: " + sources);
+            assertContains(sources, "\\"ok\\":true");
+            String unloaded = ExtensionHost.dispatch(
+                "{\\"action\\":\\"unloadExtension\\",\\"extensionId\\":\\"eu.kanade.tachiyomi.extension.all.onepiecefans\\"}"
+            );
+            assertContains(unloaded, "\\"ok\\":true");
+        } else {
+            assertContains(loaded, "\\"ok\\":false");
+            System.out.println(
+                "Runtime compatibility is not yet proven. The diagnostic above identifies " +
+                "the first missing Android/runtime dependency; metadata verification alone is not execution."
+            );
+        }
+
         System.out.println(
-            "One Piece Fans 1.6.2 JAR metadata, generated entry point, source class, " +
-            "and English/Spanish source IDs verified."
+            "One Piece Fans JAR metadata, generated entry point, and English/Spanish source IDs verified."
         );
     }
 
