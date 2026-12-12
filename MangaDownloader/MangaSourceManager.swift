@@ -31,7 +31,7 @@ struct MangaSource: Identifiable, Codable, Equatable {
             capability: .website,
             isEnabled: true,
             isCustom: false,
-            note: "Official website access. Native catalog integration needs separate approval and testing."
+            note: "Official One Piece and Shueisha catalog access in the in-app browser; chapter availability and reread rules are set by the publisher."
         ),
         MangaSource(
             id: "webtoon",
