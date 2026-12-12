@@ -139,7 +139,9 @@ struct ContentView: View {
             } else if selectedTab == 2 {
                 activityScreen
             } else {
-                MangaSourceManagerView(store: sourceStore)
+                MangaSourceManagerView(store: sourceStore) { url in
+                    webSource = WebSource(url: url)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
