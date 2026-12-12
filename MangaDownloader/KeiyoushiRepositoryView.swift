@@ -8,16 +8,16 @@ struct KeiyoushiRepositoryView: View {
     @State private var searchText = ""
     @State private var selectedLanguage = "all"
     @AppStorage("keiyoushi.repositoryURL") private var repositoryURL = KeiyoushiRepositoryIndex.defaultURL.absoluteString
-    @AppStorage("keiyoushi.enabledPackages") private var enabledPackagesStorage = ""
+    @AppStorage("keiyoushi.enabledSources") private var enabledSourcesStorage = ""
 
-    private var enabledPackages: Set<String> { Set(enabledPackagesStorage.split(separator: "|").map(String.init)) }
+    private var enabledSources: Set<String> { Set(enabledSourcesStorage.split(separator: "|").map(String.init)) }
 
-    private func isEnabled(_ item: KeiyoushiExtension) -> Bool { enabledPackages.contains(item.packageName) }
+    private func isEnabled(_ source: KeiyoushiSource) -> Bool { enabledSources.contains(source.id) }
 
-    private func setEnabled(_ enabled: Bool, for item: KeiyoushiExtension) {
-        var values = enabledPackages
-        if enabled { values.insert(item.packageName) } else { values.remove(item.packageName) }
-        enabledPackagesStorage = values.sorted().joined(separator: "|")
+    private func setEnabled(_ enabled: Bool, for source: KeiyoushiSource) {
+        var values = enabledSources
+        if enabled { values.insert(source.id) } else { values.remove(source.id) }
+        enabledSourcesStorage = values.sorted().joined(separator: "|")
     }
 
     private var languages: [String] {
@@ -69,7 +69,7 @@ struct KeiyoushiRepositoryView: View {
                                 }
                             }
                         }
-                        Section("Extensions and providers · \\(enabledPackages.count) enabled") {
+                        Section("Extensions and providers · \\(enabledSources.count) providers enabled") {
                             ForEach(filteredExtensions) { item in
                                 DisclosureGroup {
                                     ForEach(item.sources) { source in
@@ -128,7 +128,7 @@ struct KeiyoushiRepositoryView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                Text("Catalogue support is active. Running Mihon/Keiyoushi Android packages requires a separate compatible runtime; this screen does not install or execute them.")
+                Text("Provider selections are saved individually. Running Mihon/Keiyoushi Android packages still requires a separate compatible iOS runtime; selection alone does not execute them.")
                     .font(.caption2).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.vertical, 8)
                     .background(.bar)
