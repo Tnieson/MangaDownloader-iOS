@@ -995,6 +995,7 @@ private struct MangaReaderView: View {
             ZStack {
                 Color.black.ignoresSafeArea()
                 BookPageCurlView(spreads: spreads, wide: wide, currentPage: $currentPage)
+                    .id(wide)
                     .ignoresSafeArea()
                 VStack {
                     HStack {
@@ -1114,7 +1115,8 @@ private struct BookPageCurlView: UIViewControllerRepresentable {
         controller.isDoubleSided = false
         controller.view.backgroundColor = .black
         if !spreads.isEmpty {
-            let first = context.coordinator.makeController(index: min(currentPage, spreads.count - 1))
+            context.coordinator.displayedIndex = min(max(currentPage, 0), spreads.count - 1)
+            let first = context.coordinator.makeController(index: context.coordinator.displayedIndex)
             controller.setViewControllers([first], direction: .reverse, animated: false)
         }
         return controller
