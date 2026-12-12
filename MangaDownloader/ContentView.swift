@@ -893,7 +893,7 @@ private struct MangaDexChapter: Identifiable {
         return title.isEmpty ? prefix : "\(prefix) · \(title)"
     }
 }
-private struct LocalChapterRecord: Identifiable, Codable {
+struct LocalChapterRecord: Identifiable, Codable {
     let id: String
     let seriesTitle: String
     let chapterTitle: String
