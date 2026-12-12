@@ -9,7 +9,7 @@ packages:
     from: 0.9.19
   Unrar:
     url: https://github.com/mtgto/Unrar.swift.git
-    from: 0.1.0
+    branch: main
 targets:
   MangaDownloader:
     type: application
