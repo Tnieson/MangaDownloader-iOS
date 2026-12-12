@@ -10,30 +10,31 @@ struct MangaDiscoveryView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Discover manga").font(.title2.bold())
-                Text("Search the MangaDex catalog and open a series to browse its chapters.")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            }
-            HStack(spacing: 8) {
-                TextField("Search titles, e.g. One Piece", text: $query)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Search manga and series", text: $query)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .submitLabel(.search).onSubmit { Task { await search() } }
-                    .padding(13)
-                    .background(Color(uiColor: .tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 11))
-                Button { Task { await search() } } label: {
-                    if isSearching { ProgressView().frame(width: 44, height: 44) }
-                    else { Image(systemName: "magnifyingglass").frame(width: 44, height: 44) }
+                if !query.isEmpty {
+                    Button { query = ""; results = []; hasSearched = false } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                    }
                 }
-                .buttonStyle(.borderedProminent)
+                Button { Task { await search() } } label: {
+                    if isSearching { ProgressView().frame(width: 32, height: 32) }
+                    else { Image(systemName: "arrow.right").font(.headline).frame(width: 32, height: 32) }
+                }
+                .foregroundStyle(.white)
+                .background(Color.red, in: Circle())
                 .disabled(!isEnabled || isSearching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            if isEnabled {
-                Label("Native catalog: MangaDex", systemImage: "books.vertical.fill")
-                    .font(.caption).foregroundStyle(.secondary)
-            } else {
-                Label("MangaDex search is disabled in Settings → Sources.", systemImage: "pause.circle")
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
+            if !isEnabled {
+                Label("Enable MangaDex in Settings → Sources to search its catalog.", systemImage: "pause.circle")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let errorMessage {
@@ -75,9 +76,7 @@ struct MangaDiscoveryView: View {
                 }
             }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
     }
 
     private func search() async {
