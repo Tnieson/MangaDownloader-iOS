@@ -1307,8 +1307,8 @@ private struct MangaReaderView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: wide) { oldValue, newValue in
-                let page = oldValue ? (currentPage == 0 ? 0 : currentPage * 2 - 1) : (currentPage == 0 ? 0 : (currentPage + 1) / 2)
-                currentPage = min(page, max(pageURLs.count - 1, 0))
+                let absolutePage = absolutePageIndex(for: currentPage, wide: oldValue)
+                currentPage = spreadIndex(for: absolutePage, wide: newValue)
             }
         }
         .background(Color.black)
@@ -1325,13 +1325,29 @@ private struct MangaReaderView: View {
 
     private func restoreReadingProgress() {
         let saved = UserDefaults.standard.dictionary(forKey: "manga.reader.progress") as? [String: Int] ?? [:]
-        currentPage = min(max(saved[record.id] ?? 0, 0), max(pageURLs.count - 1, 0))
+        let absolutePage = min(max(saved[record.id] ?? 0, 0), max(pageURLs.count - 1, 0))
+        let wide = pageLayout == "double" || (pageLayout == "auto" && horizontalSizeClass == .regular && verticalSizeClass == .regular)
+        currentPage = spreadIndex(for: absolutePage, wide: wide)
     }
 
-    private func saveReadingProgress(_ page: Int) {
+    private func saveReadingProgress(_ spread: Int) {
+        let wide = pageLayout == "double" || (pageLayout == "auto" && horizontalSizeClass == .regular && verticalSizeClass == .regular)
         var saved = UserDefaults.standard.dictionary(forKey: "manga.reader.progress") as? [String: Int] ?? [:]
-        saved[record.id] = max(page, 0)
+        saved[record.id] = absolutePageIndex(for: spread, wide: wide)
         UserDefaults.standard.set(saved, forKey: "manga.reader.progress")
+    }
+
+    private func absolutePageIndex(for spread: Int, wide: Bool) -> Int {
+        guard wide else { return max(spread, 0) }
+        if separateFirstPage { return spread == 0 ? 0 : 1 + (spread - 1) * 2 }
+        return max(spread, 0) * 2
+    }
+
+    private func spreadIndex(for absolutePage: Int, wide: Bool) -> Int {
+        let page = max(absolutePage, 0)
+        guard wide else { return page }
+        if separateFirstPage { return page == 0 ? 0 : 1 + (page - 1) / 2 }
+        return page / 2
     }
 
     private func readerFooter(seriesTitle: String, spreads: [BookSpread], wide: Bool) -> some View {
@@ -1471,8 +1487,8 @@ private struct OnlineMangaReaderView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: wide) { oldValue, newValue in
-                let page = oldValue ? (currentPage == 0 ? 0 : currentPage * 2 - 1) : (currentPage == 0 ? 0 : (currentPage + 1) / 2)
-                currentPage = min(page, max(pageURLs.count - 1, 0))
+                let absolutePage = absolutePageIndex(for: currentPage, wide: oldValue)
+                currentPage = spreadIndex(for: absolutePage, wide: newValue)
             }
         }
         .background(Color.black)
@@ -1534,15 +1550,31 @@ private struct OnlineMangaReaderView: View {
     private func loadPages() async {
         pageURLs = request.pageURLs
         let saved = UserDefaults.standard.dictionary(forKey: "manga.reader.progress") as? [String: Int] ?? [:]
-        currentPage = min(max(saved[request.id] ?? 0, 0), max(pageURLs.count - 1, 0))
+        let absolutePage = min(max(saved[request.id] ?? 0, 0), max(pageURLs.count - 1, 0))
+        let wide = pageLayout == "double" || (pageLayout == "auto" && horizontalSizeClass == .regular && verticalSizeClass == .regular)
+        currentPage = spreadIndex(for: absolutePage, wide: wide)
         if pageURLs.isEmpty { errorMessage = "This chapter has no readable pages." }
         isLoading = false
     }
 
-    private func saveReadingProgress(_ page: Int) {
+    private func saveReadingProgress(_ spread: Int) {
+        let wide = pageLayout == "double" || (pageLayout == "auto" && horizontalSizeClass == .regular && verticalSizeClass == .regular)
         var saved = UserDefaults.standard.dictionary(forKey: "manga.reader.progress") as? [String: Int] ?? [:]
-        saved[request.id] = max(page, 0)
+        saved[request.id] = absolutePageIndex(for: spread, wide: wide)
         UserDefaults.standard.set(saved, forKey: "manga.reader.progress")
+    }
+
+    private func absolutePageIndex(for spread: Int, wide: Bool) -> Int {
+        guard wide else { return max(spread, 0) }
+        if separateFirstPage { return spread == 0 ? 0 : 1 + (spread - 1) * 2 }
+        return max(spread, 0) * 2
+    }
+
+    private func spreadIndex(for absolutePage: Int, wide: Bool) -> Int {
+        let page = max(absolutePage, 0)
+        guard wide else { return page }
+        if separateFirstPage { return page == 0 ? 0 : 1 + (page - 1) / 2 }
+        return page / 2
     }
 
     private func makeSpreads(pages: [URL], wide: Bool) -> [BookSpread] {
