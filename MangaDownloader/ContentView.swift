@@ -114,7 +114,7 @@ struct ContentView: View {
                     in: RoundedRectangle(cornerRadius: 12)
                 )
             VStack(alignment: .leading, spacing: 2) {
-                Text("MANGA").font(.headline.black())
+                Text("MANGA").font(.system(.headline, design: .default).weight(.black))
                 Text("Discover · Read · Collect").font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -157,7 +157,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Discover").font(.largeTitle.black())
+                        Text("Discover").font(.system(.largeTitle, design: .default).weight(.black))
                         Text("Find your next favorite manga")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
