@@ -1298,11 +1298,24 @@ private struct MangaReaderView: View {
         .background(Color.black)
         .preferredColorScheme(.dark)
         .statusBarHidden(true)
+        .onAppear { restoreReadingProgress() }
+        .onChange(of: currentPage) { _, page in saveReadingProgress(page) }
         .sheet(isPresented: $showingReadingSettings) {
             ReaderPreferencesView()
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+    }
+
+    private func restoreReadingProgress() {
+        let saved = UserDefaults.standard.dictionary(forKey: "manga.reader.progress") as? [String: Int] ?? [:]
+        currentPage = min(max(saved[record.id] ?? 0, 0), max(pageURLs.count - 1, 0))
+    }
+
+    private func saveReadingProgress(_ page: Int) {
+        var saved = UserDefaults.standard.dictionary(forKey: "manga.reader.progress") as? [String: Int] ?? [:]
+        saved[record.id] = max(page, 0)
+        UserDefaults.standard.set(saved, forKey: "manga.reader.progress")
     }
 
     private func readerFooter(seriesTitle: String, spreads: [BookSpread], wide: Bool) -> some View {
@@ -1449,6 +1462,7 @@ private struct OnlineMangaReaderView: View {
         .background(Color.black)
         .preferredColorScheme(.dark)
         .statusBarHidden(true)
+        .onChange(of: currentPage) { _, page in saveReadingProgress(page) }
         .sheet(isPresented: $showingReadingSettings) {
             ReaderPreferencesView()
                 .presentationDetents([.medium, .large])
@@ -1503,8 +1517,16 @@ private struct OnlineMangaReaderView: View {
     }
     private func loadPages() async {
         pageURLs = request.pageURLs
+        let saved = UserDefaults.standard.dictionary(forKey: "manga.reader.progress") as? [String: Int] ?? [:]
+        currentPage = min(max(saved[request.id] ?? 0, 0), max(pageURLs.count - 1, 0))
         if pageURLs.isEmpty { errorMessage = "This chapter has no readable pages." }
         isLoading = false
+    }
+
+    private func saveReadingProgress(_ page: Int) {
+        var saved = UserDefaults.standard.dictionary(forKey: "manga.reader.progress") as? [String: Int] ?? [:]
+        saved[request.id] = max(page, 0)
+        UserDefaults.standard.set(saved, forKey: "manga.reader.progress")
     }
 
     private func makeSpreads(pages: [URL], wide: Bool) -> [BookSpread] {
