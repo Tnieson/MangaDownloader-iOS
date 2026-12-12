@@ -22,7 +22,7 @@ public final class MihonApiIntegrationTest {
             }
             List<MihonSourceAdapter.SourceInfo> sources =
                 MihonSourceAdapter.instantiate(entryClass, extensionLoader);
-            if (sources.size() != 1 || sources.get(0).id != 7263819401L ||
+            if (sources.size() != 1 || !"7263819401".equals(sources.get(0).id) ||
                 !"Pinned Keiyoushi API Probe".equals(sources.get(0).name)) {
                 throw new AssertionError("Unexpected source metadata from pinned API fixture");
             }
