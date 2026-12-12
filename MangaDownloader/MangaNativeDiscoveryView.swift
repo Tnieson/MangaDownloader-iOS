@@ -42,7 +42,7 @@ struct MangaNativeDiscoveryView: View {
         enabledRepositoryProviders.compactMap { provider in
             // One Piece Fans has a small public JSON API. Its upstream Keiyoushi
             // implementation is mirrored by a native Swift adapter below.
-            if normalizedSourceName(provider.name) == "onepiecefans" {
+            if provider.packageName == "eu.kanade.tachiyomi.extension.all.onepiecefans" {
                 let nativeSource = NyoraAvailableSource(
                     id: provider.id,
                     name: provider.name,
@@ -475,7 +475,7 @@ struct MangaNativeDiscoveryView: View {
             return existing
         }
         if let provider = enabledRepositoryProviders.first(where: { $0.id == sourceID }),
-           normalizedSourceName(provider.name) == "onepiecefans" {
+           provider.packageName == "eu.kanade.tachiyomi.extension.all.onepiecefans" {
             let created = OnePieceFansSourceAdapter(
                 sourceID: sourceID,
                 displayName: provider.name,
