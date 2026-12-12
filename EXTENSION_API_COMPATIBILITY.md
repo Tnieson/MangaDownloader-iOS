@@ -77,7 +77,9 @@ It can instantiate an entry point, enumerate a `Source`, or call the legacy fact
 
 **API class ownership is now enforced:** the adapter resolves `Source` and `SourceFactory` from the host's parent classloader only. It will not accept a copy of those interfaces bundled inside an extension JAR. This prevents an extension from making itself appear compatible merely by packaging its own look-alike API classes.
 
-The CI tests compile test-only API stand-ins into the host test classpath and put only extension entry-point classes in fixture JARs. This verifies the parent-owned API boundary, entry-point detection, source enumeration, metadata extraction, and unload behavior. These are still ABI-shape tests: they do **not** compile against the actual Mihon API artifact, instantiate the current generated Keiyoushi entry point, or execute a real extension APK/JAR.
+The CI now checks out the pinned Keiyoushi source revision `845bdcac2c4627204cdb13372eeed2b4b30a2386` and compiles the actual `stub/Source.kt`, `SourceFactory.kt`, and their model contracts into the host classpath. The extension fixture JAR contains only Kotlin fixture classes; the API classes remain parent-owned. A Kotlin coroutine bridge calls the real suspend `Source.getSearchManga` method, and the test verifies that the call reaches the loaded fixture source with the expected query.
+
+This is stronger than the earlier test-only ABI stand-ins: it verifies the pinned upstream API bytecode contract, generated-entry-point shape, source enumeration, metadata extraction, and suspend search invocation. It still does **not** compile the full `KeiSource` implementation from Keiyoushi core, run the real KSP-generated `keiyoushi.source.Generated` class, or execute an unmodified extension APK from the repository. The probe's `Generated` class and source are deliberately small contract fixtures, not a genuine Keiyoushi extension.
 
 Search and page operations are not implemented for real Mihon sources yet. They are suspend functions and require a Kotlin coroutine bridge plus the actual model classes and compatible dependency graph. The existing echo search is still only a fixture.
 
@@ -106,8 +108,9 @@ The current Suwayomi loader demonstrates how much infrastructure is needed: it p
 
 ## Next acceptance milestones
 
-1. Compile the compatibility host against actual pinned Mihon/Keiyoushi API artifacts, not test stand-ins.
-2. Load an actual Keiyoushi-generated entry point from a real test extension package.
-3. Bridge suspend search, details, chapters, and page-list calls through Kotlin coroutines.
-4. Verify dependency linkage and AndroidCompat calls with at least one current Keiyoushi source.
-5. Only then investigate iOS arm64 JVM packaging and Swift/JNI integration.
+1. Compile the full compatibility host against the pinned Keiyoushi core/runtime API, including `KeiSource`, not only the published compile-time stubs.
+2. Build the actual KSP-generated `keiyoushi.source.Generated` entry point from a small genuine Keiyoushi extension module.
+3. Load an unmodified repository extension APK and resolve its full dependency graph.
+4. Bridge search, manga details, chapter updates, and page-list calls through Kotlin coroutines.
+5. Verify AndroidCompat, preferences, HTTP behavior, and image requests with a current Keiyoushi source.
+6. Only then investigate iOS arm64 JVM packaging and Swift/JNI integration.
