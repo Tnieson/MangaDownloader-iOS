@@ -138,6 +138,9 @@ struct NyoraHelperService: Sendable {
         request.timeoutInterval = 45
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Manga Downloader iOS (+https://github.com/Tnieson/MangaDownloader-iOS)", forHTTPHeaderField: "User-Agent")
+        // Nyora validates the requesting web-app origin on cross-origin API calls.
+        // URLSession does not add this browser Fetch header automatically.
+        request.setValue("https://web.nyora.xyz", forHTTPHeaderField: "Origin")
 
         // The hosted catalogue is session-gated. Browser clients receive an
         // Origin header automatically, then exchange /app/session for a short-
