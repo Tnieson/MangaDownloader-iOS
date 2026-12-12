@@ -1,1 +1,25 @@
-# MangaDownloader-iOS
+# Manga Downloader for iOS
+
+A native SwiftUI iPhone/iPad client inspired by the workflow of [Manga Downloader](https://github.com/elboletaire/manga-downloader).
+
+## Current implementation
+
+- Responsive, edge-to-edge SwiftUI interface with Series, Library and Activity sections.
+- MangaDex series and chapter URL loading through the public MangaDex API.
+- Language selection and chapter selection (All / None).
+- Sequential chapter-page downloads to the app's local Documents storage.
+- Offline chapter library and a full-screen, swipe-through reader.
+
+## Current limitations
+
+This is an independent native iOS implementation, not a direct build of the upstream desktop application. The upstream project has hundreds of site adapters and a browser-backed downloader; those Go/browser components are not included in this iOS app. **At this stage, MangaDex is the first supported source.** Sites that require Chromium, JavaScript challenges or Cloudflare verification are not supported by this native downloader yet.
+
+Downloads currently save the original page images individually. Archive export (CBZ/CBR/EPUB/PDF), background download scheduling, richer library management and additional site adapters are future work.
+
+## Upstream project
+
+The interface workflow and feature direction are based on the open-source [elboletaire/manga-downloader](https://github.com/elboletaire/manga-downloader) project. This iOS repository is not affiliated with or endorsed by the upstream author. Please consult the upstream repository for its current license and notices before redistributing derivative upstream code.
+
+## Build
+
+The GitHub Actions workflow builds an unsigned device IPA. Sign it with your preferred signing service before installing it on an iPhone or iPad.
