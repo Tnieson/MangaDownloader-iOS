@@ -1,0 +1,197 @@
+import Foundation
+
+struct NyoraAvailableSource: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let language: String
+    let isAdult: Bool
+    let isBroken: Bool
+    let antiBot: String?
+    let cloudflareWall: String?
+
+    var canUseInNativeReader: Bool {
+        !isAdult && !isBroken && antiBot == nil && cloudflareWall != "B"
+    }
+}
+
+struct NyoraHelperService: Sendable {
+    static let shared = NyoraHelperService()
+    private let baseURL = URL(string: "https://api.nyora.xyz")!
+
+    func sourceCatalog() async throws -> [NyoraAvailableSource] {
+        let root = try await get("/sources/catalog", query: [
+            URLQueryItem(name: "format", value: "data-v1")
+        ])
+        let entries = (root["entries"] as? [[String: Any]])
+            ?? (root["sources"] as? [[String: Any]])
+            ?? (root["data"] as? [[String: Any]])
+            ?? []
+        return entries.compactMap { item in
+            guard let id = item["id"] as? String,
+                  id.hasPrefix("data:"),
+                  let name = item["name"] as? String else { return nil }
+            let contentType = (item["contentType"] as? String ?? "").lowercased()
+            let isAdult = (item["isNsfw"] as? Bool ?? false)
+                || (item["nsfw"] as? Bool ?? false)
+                || contentType.contains("hentai")
+                || contentType.contains("adult")
+            return NyoraAvailableSource(
+                id: id,
+                name: name,
+                language: item["lang"] as? String ?? item["locale"] as? String ?? "",
+                isAdult: isAdult,
+                isBroken: item["isBroken"] as? Bool ?? item["broken"] as? Bool ?? false,
+                antiBot: item["antiBot"] as? String,
+                cloudflareWall: item["cfWall"] as? String
+            )
+        }
+        .filter(\.canUseInNativeReader)
+        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    func search(sourceID: String, query: String, page: Int = 1) async throws -> [MangaCatalogEntry] {
+        let root = try await get("/sources/search", query: [
+            URLQueryItem(name: "id", value: sourceID),
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "page", value: String(page))
+        ])
+        let entries = (root["entries"] as? [[String: Any]]) ?? []
+        return entries.compactMap { item in
+            guard let url = item["url"] as? String,
+                  let title = item["title"] as? String else { return nil }
+            let id = String(describing: item["id"] ?? url)
+            let cover = item["coverUrl"] as? String ?? item["coverURL"] as? String ?? ""
+            return MangaCatalogEntry(
+                id: id,
+                sourceID: sourceID,
+                title: title,
+                description: item["description"] as? String ?? "",
+                coverURL: proxiedImageURL(cover),
+                url: url
+            )
+        }
+    }
+
+    func details(sourceID: String, mangaURL: String) async throws -> (description: String, chapters: [MangaChapterEntry]) {
+        let root = try await get("/manga/details", query: [
+            URLQueryItem(name: "id", value: sourceID),
+            URLQueryItem(name: "url", value: mangaURL)
+        ])
+        let manga = root["manga"] as? [String: Any] ?? root
+        let description = manga["description"] as? String ?? ""
+        let chapterItems = (root["chapters"] as? [[String: Any]])
+            ?? (manga["chapters"] as? [[String: Any]])
+            ?? []
+        let mangaID = String(describing: manga["id"] ?? mangaURL)
+        let chapters = chapterItems.compactMap { item -> MangaChapterEntry? in
+            guard let url = item["url"] as? String else { return nil }
+            let number = item["number"].map { String(describing: $0) }
+                ?? item["chapter"].map { String(describing: $0) }
+            let title = item["title"] as? String
+                ?? (number.map { "Chapter \($0)" } ?? "Chapter")
+            return MangaChapterEntry(
+                id: String(describing: item["id"] ?? url),
+                sourceID: sourceID,
+                mangaID: mangaID,
+                title: title,
+                chapterNumber: number,
+                languageCode: item["language"] as? String ?? item["lang"] as? String,
+                pageCount: item["pageCount"] as? Int ?? item["pagesCount"] as? Int,
+                isAvailableInNativeReader: true,
+                url: url,
+                branch: item["branch"] as? String
+            )
+        }
+        return (description, chapters)
+    }
+
+    func pageURLs(sourceID: String, chapterURL: String, branch: String? = nil) async throws -> [URL] {
+        var query = [
+            URLQueryItem(name: "id", value: sourceID),
+            URLQueryItem(name: "url", value: chapterURL)
+        ]
+        if let branch, !branch.isEmpty {
+            query.append(URLQueryItem(name: "branch", value: branch))
+        }
+        let root = try await get("/manga/pages", query: query)
+        let pages = (root["pages"] as? [[String: Any]]) ?? []
+        return pages.compactMap { item in
+            guard let raw = item["url"] as? String else { return nil }
+            let headers = item["headers"] as? [String: String] ?? [:]
+            return proxiedImageURL(raw, headers: headers)
+        }
+    }
+
+    private func get(_ path: String, query: [URLQueryItem]) async throws -> [String: Any] {
+        var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        components.queryItems = query
+        var request = URLRequest(url: components.url!)
+        request.timeoutInterval = 45
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Manga Downloader iOS (+https://github.com/Tnieson/MangaDownloader-iOS)", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw NyoraHelperError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            throw NyoraHelperError.server(payload?["error"] as? String ?? "The manga source service returned HTTP \(http.statusCode).")
+        }
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw NyoraHelperError.invalidResponse
+        }
+        if let message = root["error"] as? String { throw NyoraHelperError.server(message) }
+        return root
+    }
+
+    private func proxiedImageURL(_ raw: String, headers: [String: String] = [:]) -> URL? {
+        guard !raw.isEmpty else { return nil }
+        if raw.hasPrefix("data:") || raw.hasPrefix("blob:") { return URL(string: raw) }
+        if raw.hasPrefix("/image?u=") {
+            var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
+            components.path = raw.components(separatedBy: "?").first ?? "/image"
+            components.percentEncodedQuery = raw.components(separatedBy: "?").dropFirst().joined(separator: "?")
+            return components.url
+        }
+        if let url = URL(string: raw), url.path.contains("/image"), url.query?.contains("u=") == true {
+            return url
+        }
+        guard let sourceURL = URL(string: raw.hasPrefix("//") ? "https:" + raw : raw),
+              let scheme = sourceURL.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else { return nil }
+        var components = URLComponents(url: baseURL.appendingPathComponent("image"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "u", value: sourceURL.absoluteString)]
+            + headers.map { URLQueryItem(name: "h", value: "\($0.key):\($0.value)") }
+        return components.url
+    }
+}
+
+struct NyoraSourceAdapter: MangaSourceAdapter {
+    let sourceID: String
+    let displayName: String
+    private let service = NyoraHelperService.shared
+
+    func searchManga(query: String) async throws -> [MangaCatalogEntry] {
+        try await service.search(sourceID: sourceID, query: query)
+    }
+
+    func chapters(for manga: MangaCatalogEntry) async throws -> [MangaChapterEntry] {
+        try await service.details(sourceID: sourceID, mangaURL: manga.url).chapters
+    }
+
+    func pageURLs(for chapter: MangaChapterEntry) async throws -> [URL] {
+        try await service.pageURLs(sourceID: sourceID, chapterURL: chapter.url, branch: chapter.branch)
+    }
+}
+
+enum NyoraHelperError: LocalizedError {
+    case invalidResponse
+    case server(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse:
+            return "The manga source service returned an unreadable response."
+        case .server(let message):
+            return message
+        }
+    }
+}
