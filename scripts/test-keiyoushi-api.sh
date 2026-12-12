@@ -28,7 +28,7 @@ for file in Filter.kt FilterList.kt MangasPage.kt Page.kt SChapter.kt SManga.kt 
 done
 cp "$PROBE/src/fixture/ProbeSource.kt" "$SRC/fixture/"
 cp "$PROBE/src/keiyoushi/Generated.kt" "$SRC/keiyoushi/source/"
-cp "$PROBE/src/app/mangadownloader/runtime/MihonCoroutineBridge.kt" "$SRC/app/mangadownloader/runtime/"
+cp "$ROOT/Runtime/ExtensionHost/src/main/kotlin/app/mangadownloader/runtime/MihonCoroutineBridge.kt" "$SRC/app/mangadownloader/runtime/"
 
 mvn -B -f "$PROBE/pom.xml" package dependency:build-classpath \
   -Dmdep.outputFile="$BUILD/dependencies.txt" -Dmdep.includeScope=runtime
