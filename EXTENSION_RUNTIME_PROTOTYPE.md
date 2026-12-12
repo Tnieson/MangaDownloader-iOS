@@ -53,8 +53,8 @@ See [EXTENSION_API_COMPATIBILITY.md](EXTENSION_API_COMPATIBILITY.md) for the det
 - [x] Add a host-owned Kotlin coroutine bridge and wire Java host `searchManga` dispatch through it.
 - [x] Verify the full extension host load → source enumeration → suspend search → unload path against the pinned upstream API.
 - [x] Compile the pinned Keiyoushi `core` Android library and actual `KeiSource` source with its pinned stub module in CI (Android API 36 compile SDK override because API 37 is not yet available on the runner).
-- [ ] Run the real generated Keiyoushi entry point and an actual extension package with the complete runtime dependency graph.
-- [ ] Build the actual KSP-generated `keiyoushi.source.Generated` class and load a genuine Keiyoushi extension APK. The current generated class/source are contract fixtures, not a real repository extension.
+- [x] Generate and compile the actual KSP-generated `keiyoushi.source.Generated` entry-point class from a small Keiyoushi probe module in CI: [passing runtime test](https://github.com/Tnieson/MangaDownloader-iOS/actions/runs/48943591535). This validates the real Keiyoushi KSP plugin and generated class shape; the probe is not a genuine repository extension APK.
+- [ ] Load and execute the generated probe entry point through the host, then load an unmodified repository extension APK with its complete runtime dependency graph.
 
 ### Stage 2 — iOS JVM proof
 
@@ -90,7 +90,7 @@ See [EXTENSION_API_COMPATIBILITY.md](EXTENSION_API_COMPATIBILITY.md) for the det
 
 - The current Keiyoushi catalogue parser only reads repository metadata. It does not execute JARs.
 - The current Discover bridge matches provider names to existing Nyora native connectors; it is temporary and is not extension compatibility.
-- The Java host can enumerate Mihon `Source` and legacy `SourceFactory` entry points and routes real-source `searchManga` dispatch through its Kotlin coroutine bridge. CI compiles the pinned upstream Keiyoushi stub API, verifies load → source listing → suspend search → unload, and separately compiles the actual Keiyoushi core/`KeiSource` Android library. The test entry point is still a small contract fixture, not the actual KSP-generated class; actual extension APK execution and AndroidCompat/runtime linkage remain unproven.
+- The Java host can enumerate Mihon `Source` and legacy `SourceFactory` entry points and routes real-source `searchManga` dispatch through its Kotlin coroutine bridge. CI compiles the pinned upstream Keiyoushi stub API and actual core/`KeiSource` Android library, verifies load → source listing → suspend search → unload, and runs the real Keiyoushi KSP plugin to generate and compile `keiyoushi.source.Generated` from a small probe module. The generated probe entry point has not yet been loaded and executed by the host; an unmodified repository extension APK and AndroidCompat/runtime linkage remain unproven.
 - The fixture mirrors real manifest metadata names and the host tests the public entry-point shape, but still does not prove execution of a real extension.
 - The host currently uses a simple URLClassLoader and desktop JDK; it is not an extension sandbox and does not include AndroidCompat.
 - No JVM, Android compatibility layer, or Swift/JNI bridge is integrated into the app.
