@@ -34,11 +34,6 @@ import keiyoushi.source.model.SMangaUpdate
 
 @Source
 abstract class RuntimeProbe : KeiSource() {
-    override val name: String = "Runtime Probe"
-    override val lang: String = "en"
-    override val baseUrl: String = "https://example.org"
-    override val versionId: Int = 1
-
     override suspend fun getPopularMangaList(page: Int) =
         MangasPage(emptyList(), hasNextPage = false)
 
