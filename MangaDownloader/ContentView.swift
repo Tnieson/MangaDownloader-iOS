@@ -189,92 +189,39 @@ struct ContentView: View {
                         }
                         .accessibilityLabel("Manage sources")
                     }
-                    Button {
-                        if let url = URL(string: "https://mangaplus.shueisha.co.jp/titles/100020") {
-                            webSource = WebSource(url: url)
-                        }
-                    } label: {
-                        HStack(spacing: 14) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 15)
-                                    .fill(Color.white.opacity(0.14))
-                                    .frame(width: 58, height: 68)
-                                Image(systemName: "sailboat.fill")
-                                    .font(.system(size: 27, weight: .semibold))
-                                    .foregroundStyle(.white)
-                            }
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text("ONE PIECE")
-                                    .font(.system(.title3, design: .rounded).weight(.black))
-                                    .tracking(1.1)
-                                    .foregroundStyle(.white)
-                                Text("Read through the official MANGA Plus chapter list")
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "books.vertical.fill")
+                                .font(.title2)
+                                .foregroundStyle(Color.accentColor)
+                                .frame(width: 46, height: 46)
+                                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Native reader sources are being rebuilt")
+                                    .font(.headline)
+                                Text("Discover will show manga that opens directly in the built-in page-turn reader. Website-only shortcuts are kept out of this screen.")
                                     .font(.caption)
-                                    .foregroundStyle(.white.opacity(0.88))
-                                    .multilineTextAlignment(.leading)
-                                Text("OFFICIAL SOURCE  ·  ACCESS VARIES BY CHAPTER")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .tracking(0.5)
-                                    .foregroundStyle(.white.opacity(0.72))
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            Spacer(minLength: 0)
-                            Image(systemName: "arrow.up.right")
-                                .font(.headline.weight(.bold))
-                                .foregroundStyle(.white)
                         }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            LinearGradient(colors: [Color(red: 0.72, green: 0.12, blue: 0.16), Color(red: 0.35, green: 0.04, blue: 0.08)],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing),
-                            in: RoundedRectangle(cornerRadius: 18)
-                        )
+                        HStack(spacing: 10) {
+                            Button { isImportingFiles = true } label: {
+                                Label("Import manga", systemImage: "square.and.arrow.down")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            Button { selectedTab = 3 } label: {
+                                Label("Sources", systemImage: "slider.horizontal.3")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Open One Piece on official MANGA Plus")
-                    .disabled(!(sourceStore.sources.first(where: { $0.id == "mangaplus" })?.isEnabled ?? true))
-                    MangaDiscoveryView(isEnabled: sourceStore.sources.first(where: { $0.id == "mangadex" })?.isEnabled ?? true) { selectedURL in
-                        mangaURL = selectedURL
-                        Task { await loadManga() }
-                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
                     if !followedSeries.isEmpty { followedSection }
-                    if !isLoading {
-                        VStack(alignment: .leading, spacing: 14) {
-                            HStack {
-                                Text("Explore sources").font(.title3.bold())
-                                Spacer()
-                                Button("Manage") { selectedTab = 3 }
-                                    .font(.subheadline.weight(.semibold))
-                            }
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 10) {
-                                    ForEach(sourceStore.enabledSources.filter { $0.id != "mangadex" }) { source in
-                                        Button {
-                                            if let url = URL(string: source.website) { webSource = WebSource(url: url) }
-                                        } label: {
-                                            VStack(alignment: .leading, spacing: 8) {
-                                                Image(systemName: "book.closed.fill")
-                                                    .font(.title2).foregroundStyle(Color.red)
-                                                Text(source.name).font(.subheadline.weight(.semibold))
-                                                    .foregroundStyle(.primary).lineLimit(1)
-                                                Text("Open source").font(.caption2).foregroundStyle(.secondary)
-                                            }
-                                            .frame(width: 126, height: 94, alignment: .leading)
-                                            .padding(12)
-                                            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    HStack {
-                        Spacer()
-                        Link("Catalog powered by MangaDex", destination: URL(string: "https://mangadex.org")!)
-                        Spacer()
-                    }
-                    .font(.caption2).foregroundStyle(.tertiary)
                 }
             }
             .padding(.horizontal, 18)
