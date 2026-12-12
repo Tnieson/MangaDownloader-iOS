@@ -30,6 +30,22 @@ public final class MihonApiIntegrationTest {
         assertContains(pageThree, "Search result page 3: One Piece");
         assertContains(pageThree, "\"url\":\"/probe\"");
         assertContains(pageThree, "\"hasNextPage\":false");
+
+        String update = ExtensionHost.dispatch(
+            "{\"action\":\"getMangaUpdate\",\"extensionId\":\"fixture.keiyoushi.api\",\"mangaUrl\":\"/probe\",\"title\":\"One Piece\",\"thumbnailUrl\":\"https://example.org/cover.jpg\"}"
+        );
+        assertContains(update, "\"title\":\"Detailed: One Piece\"");
+        assertContains(update, "\"description\":\"Probe manga description\"");
+        assertContains(update, "\"name\":\"Chapter 1\"");
+        assertContains(update, "\"chapterNumber\":1.0");
+        assertContains(update, "\"scanlator\":\"Probe scanlator\"");
+
+        String pages = ExtensionHost.dispatch(
+            "{\"action\":\"getChapterPages\",\"extensionId\":\"fixture.keiyoushi.api\",\"chapterUrl\":\"/chapter-1\",\"chapterName\":\"Chapter 1\",\"chapterNumber\":\"1.0\",\"dateUpload\":\"123456\",\"scanlator\":\"Probe scanlator\"}"
+        );
+        assertContains(pages, "\"url\":\"https://example.org/page/1\"");
+        assertContains(pages, "\"imageUrl\":\"https://example.org/image/1.jpg\"");
+
         assertContains(
             ExtensionHost.dispatch("{\"action\":\"searchManga\",\"extensionId\":\"fixture.keiyoushi.api\",\"query\":\"One Piece\",\"page\":0}"),
             "positive integer"
