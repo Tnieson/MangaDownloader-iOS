@@ -105,14 +105,18 @@ struct KeiyoushiRepositoryView: View {
                                     }
                                     Text("Package: \(item.packageName)")
                                         .font(.caption2.monospaced()).foregroundStyle(.tertiary)
-                                    if item.sources.contains(where: { $0.name.localizedCaseInsensitiveCompare("One Piece Fans") == .orderedSame }) {
-                                        Text("One Piece Fans has a native iOS connector for its English and Spanish catalogues. The Android package itself is not executed.")
-                                            .font(.caption).foregroundStyle(.secondary)
+                                    if item.packageName.caseInsensitiveCompare("eu.kanade.tachiyomi.extension.all.onepiecefans") == .orderedSame {
+                                        Label("Native iOS adapter available · English and Spanish", systemImage: "checkmark.circle.fill")
+                                            .font(.caption).foregroundStyle(.green)
                                             .padding(.top, 4)
+                                        Text("The app uses its own iOS connector for catalogue, chapters, and pages. The Android package is not executed.")
+                                            .font(.caption).foregroundStyle(.secondary)
                                     } else {
-                                        Text("Provider selection is saved. Its Android extension still needs an iOS-compatible runtime or a native adapter before it can fetch chapters.")
+                                        Label("Selection saved · native iOS support not available yet", systemImage: "info.circle")
                                             .font(.caption).foregroundStyle(.secondary)
                                             .padding(.top, 4)
+                                        Text("This Android extension cannot fetch chapters in the iOS app until a compatible native adapter is added.")
+                                            .font(.caption).foregroundStyle(.secondary)
                                     }
                                 } label: {
                                     HStack(spacing: 10) {
