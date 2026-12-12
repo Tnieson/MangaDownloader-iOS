@@ -16,7 +16,7 @@ if [[ "$(git -C "$UPSTREAM" rev-parse HEAD)" != "$PIN" ]]; then
   exit 2
 fi
 
-rm -rf "$BUILD" "$SRC"
+rm -rf "$BUILD" "$SRC" "$PROBE/target"
 mkdir -p "$SRC" "$HOST" "$EXT"
 mkdir -p "$SRC/eu/kanade/tachiyomi/source/model" "$SRC/fixture" "$SRC/keiyoushi/source" "$SRC/app/mangadownloader/runtime"
 
@@ -33,7 +33,7 @@ cp "$PROBE/src/app/mangadownloader/runtime/MihonCoroutineBridge.kt" "$SRC/app/ma
 mvn -B -f "$PROBE/pom.xml" package dependency:build-classpath \
   -Dmdep.outputFile="$BUILD/dependencies.txt" -Dmdep.includeScope=runtime
 DEPS="$(cat "$BUILD/dependencies.txt")"
-API_CLASSES="$BUILD/target/classes"
+API_CLASSES="$PROBE/target/classes"
 
 if [[ ! -f "$API_CLASSES/eu/kanade/tachiyomi/source/Source.class" ]]; then
   echo "Pinned Source API was not compiled into the host classpath." >&2
