@@ -1,4 +1,5 @@
 name: Extension Runtime Host Prototype
+# Re-run the real upstream One Piece Fans JAR verification after the obfuscation-aware test fix.
 
 on:
   workflow_dispatch:
