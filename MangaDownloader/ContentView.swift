@@ -127,7 +127,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 22) {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("Series").font(.largeTitle.bold())
+                        Text("Manga Downloader").font(.largeTitle.bold())
                         Text("Paste a manga URL to load its chapters.")
                             .foregroundStyle(.secondary)
                     }
@@ -652,11 +652,25 @@ private struct MangaDexService {
         request.timeoutInterval = 30
         request.setValue("Manga Downloader iOS (+https://github.com/Tnieson/MangaDownloader-iOS)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw MangaAppError.serverResponse
+
+        for attempt in 0..<3 {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw MangaAppError.serverResponse
+            }
+            if http.statusCode == 429 || (500..<600).contains(http.statusCode) {
+                if attempt < 2 {
+                    try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 800_000_000)
+                    continue
+                }
+                throw MangaAppError.serverResponse
+            }
+            guard (200..<300).contains(http.statusCode) else {
+                throw MangaAppError.serverResponse
+            }
+            return try JSONDecoder().decode(T.self, from: data)
         }
-        return try JSONDecoder().decode(T.self, from: data)
+        throw MangaAppError.serverResponse
     }
 }
 
