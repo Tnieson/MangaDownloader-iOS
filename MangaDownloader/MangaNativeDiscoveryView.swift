@@ -39,9 +39,31 @@ struct MangaNativeDiscoveryView: View {
     /// A repository provider can use the existing native connector only when the
     /// helper catalogue exposes the same source name. This does not execute its APK.
     private var bridgedRepositorySources: [KeiyoushiNativeSourceMatch] {
-        enabledRepositoryProviders.compactMap { provider in
+        // One Piece Fans has a native iOS adapter, so it is available as soon as
+        // the repository metadata is loaded; it does not depend on the Android
+        // extension's per-provider enable toggle.
+        let nativeProviders = repositoryProviders.filter {
+            $0.packageName.caseInsensitiveCompare("eu.kanade.tachiyomi.extension.all.onepiecefans") == .orderedSame
+        }
+        let otherEnabledProviders = enabledRepositoryProviders.filter {
+            $0.packageName.caseInsensitiveCompare("eu.kanade.tachiyomi.extension.all.onepiecefans") != .orderedSame
+        }
+        return (nativeProviders + otherEnabledProviders).compactMap { provider in
+            if provider.packageName.caseInsensitiveCompare("eu.kanade.tachiyomi.extension.all.onepiecefans") == .orderedSame {
+                let nativeSource = NyoraAvailableSource(
+                    id: provider.id,
+                    name: provider.name,
+                    language: provider.language,
+                    isAdult: false,
+                    isBroken: false,
+                    antiBot: nil,
+                    cloudflareWall: nil
+                )
+                return KeiyoushiNativeSourceMatch(provider: provider, source: nativeSource)
+            }
             guard let source = sources.first(where: {
                 normalizedSourceName($0.name) == normalizedSourceName(provider.name)
+                    && normalizedLanguage($0.language) == normalizedLanguage(provider.language)
             }) else { return nil }
             return KeiyoushiNativeSourceMatch(provider: provider, source: source)
         }
@@ -57,8 +79,13 @@ struct MangaNativeDiscoveryView: View {
             .replacingOccurrences(of: "english", with: "")
     }
 
+    private func normalizedLanguage(_ value: String) -> String {
+        let language = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return language.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? language
+    }
+
     private var selectedSource: NyoraAvailableSource? {
-        sources.first { $0.id == selectedSourceID }
+        discoverySources.first { $0.id == selectedSourceID }
     }
 
     /// A small, predictable cross-source search set avoids firing requests at the entire
@@ -111,8 +138,8 @@ struct MangaNativeDiscoveryView: View {
             KeiyoushiRepositoryView()
         }
         .task { await loadSources() }
-        .onChange(of: enabledSourcesStorage) { _, _ in Task { await loadRepositoryProviders(); if selectedSourceID == "all" { await search() } } }
-        .onChange(of: repositoryURL) { _, _ in Task { await loadRepositoryProviders(); if selectedSourceID == "all" { await search() } } }
+        .onChange(of: enabledSourcesStorage) { _, _ in Task { await refreshRepositorySelection() } }
+        .onChange(of: repositoryURL) { _, _ in Task { await refreshRepositorySelection() } }
     }
 
     private var header: some View {
@@ -162,7 +189,7 @@ struct MangaNativeDiscoveryView: View {
                     ProgressView().controlSize(.small)
                 }
             }
-            if sources.isEmpty {
+            if discoverySources.isEmpty {
                 Text(isLoadingSources ? "Loading available sources…" : "No compatible sources are currently available.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -173,9 +200,9 @@ struct MangaNativeDiscoveryView: View {
                 } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(selectedSourceID == "all" ? "All preferred sources" : (selectedSource?.name ?? "Choose a source"))
+                            Text(selectedSourceID == "all" ? "Recommended + enabled sources" : (selectedSource?.name ?? "Choose a source"))
                                 .font(.body.weight(.semibold))
-                            Text(selectedSourceID == "all" ? "\(preferredSources.count) sources searched" : (selectedSource?.language.uppercased() ?? "Source catalogue"))
+                            Text(selectedSourceID == "all" ? "\(discoverySources.count) sources available" : (selectedSource?.language.uppercased() ?? "Source catalogue"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -232,8 +259,8 @@ struct MangaNativeDiscoveryView: View {
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("All enabled native sources").font(.body.weight(.semibold))
-                                Text(preferredSources.map(\.name).joined(separator: ", "))
+                                Text("Recommended + enabled sources").font(.body.weight(.semibold))
+                                Text(discoverySources.map(\.name).joined(separator: ", "))
                                     .font(.caption).foregroundStyle(.secondary)
                                     .lineLimit(2)
                             }
@@ -244,7 +271,7 @@ struct MangaNativeDiscoveryView: View {
                         }
                     }
                 }
-                Section("Enabled repository providers") {
+                Section("Repository providers with native support") {
                     ForEach(bridgedRepositorySources) { item in
                         Button {
                             selectedSourceID = item.source.id
@@ -322,12 +349,14 @@ struct MangaNativeDiscoveryView: View {
                             Task { await openManga(manga) }
                         } label: {
                             VStack(alignment: .leading, spacing: 7) {
-                                AsyncImage(url: manga.coverURL) { image in
-                                    image.resizable().scaledToFill()
-                                } placeholder: {
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .fill(Color(uiColor: .tertiarySystemFill))
-                                        .overlay(Image(systemName: "book.closed").foregroundStyle(.secondary))
+                                Group {
+                                    if let coverURL = manga.coverURL {
+                                        MangaRemoteImage(url: coverURL, contentMode: .fill)
+                                    } else {
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .fill(Color(uiColor: .tertiarySystemFill))
+                                            .overlay(Image(systemName: "book.closed").foregroundStyle(.secondary))
+                                    }
                                 }
                                 .frame(maxWidth: .infinity)
                                 .aspectRatio(0.68, contentMode: .fit)
@@ -337,7 +366,7 @@ struct MangaNativeDiscoveryView: View {
                                     .foregroundStyle(.primary)
                                     .lineLimit(2)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                Text(sources.first(where: { $0.id == manga.sourceID })?.name ?? "Reader source")
+                                Text(discoverySources.first(where: { $0.id == manga.sourceID })?.name ?? "Reader source")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
@@ -368,16 +397,18 @@ struct MangaNativeDiscoveryView: View {
             .buttonStyle(.plain)
 
             HStack(alignment: .top, spacing: 14) {
-                AsyncImage(url: manga.coverURL) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    RoundedRectangle(cornerRadius: 9).fill(Color(uiColor: .tertiarySystemFill))
+                Group {
+                    if let coverURL = manga.coverURL {
+                        MangaRemoteImage(url: coverURL, contentMode: .fill)
+                    } else {
+                        RoundedRectangle(cornerRadius: 9).fill(Color(uiColor: .tertiarySystemFill))
+                    }
                 }
                 .frame(width: 112, height: 158)
                 .clipShape(RoundedRectangle(cornerRadius: 9))
                 VStack(alignment: .leading, spacing: 7) {
                     Text(manga.title).font(.title2.bold())
-                    Text(sources.first(where: { $0.id == manga.sourceID })?.name ?? "Online source")
+                    Text(discoverySources.first(where: { $0.id == manga.sourceID })?.name ?? "Online source")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     if !manga.description.isEmpty {
@@ -460,7 +491,17 @@ struct MangaNativeDiscoveryView: View {
         if let existing = adapterRegistry.adapter(for: sourceID) {
             return existing
         }
-        let name = sources.first(where: { $0.id == sourceID })?.name ?? "Manga source"
+        if let provider = repositoryProviders.first(where: { $0.id == sourceID }),
+           provider.packageName.caseInsensitiveCompare("eu.kanade.tachiyomi.extension.all.onepiecefans") == .orderedSame {
+            let created = OnePieceFansSourceAdapter(
+                sourceID: sourceID,
+                displayName: provider.name,
+                language: provider.language
+            )
+            adapterRegistry.register(created)
+            return created
+        }
+        let name = discoverySources.first(where: { $0.id == sourceID })?.name ?? "Manga source"
         let created = NyoraSourceAdapter(sourceID: sourceID, displayName: name)
         adapterRegistry.register(created)
         return created
@@ -469,27 +510,31 @@ struct MangaNativeDiscoveryView: View {
     private func loadSources() async {
         isLoadingSources = true
         errorMessage = nil
+
+        // Load the repository independently of Nyora. A Nyora helper outage or
+        // HTTP 403 must not hide native providers that talk directly to their site.
         do {
             sources = try await NyoraHelperService.shared.sourceCatalog()
-            await loadRepositoryProviders()
-            if selectedSourceID.isEmpty
-                || (selectedSourceID != "all" && !sources.contains(where: { $0.id == selectedSourceID })) {
-                selectedSourceID = discoverySources.isEmpty ? (sources.first?.id ?? "") : "all"
-            }
-            isLoadingSources = false
-            if !selectedSourceID.isEmpty {
-                await search()
-            }
         } catch {
+            sources = []
             errorMessage = error.localizedDescription
-            isLoadingSources = false
+        }
+        await loadRepositoryProviders()
+
+        if selectedSourceID.isEmpty
+            || (selectedSourceID != "all" && !discoverySources.contains(where: { $0.id == selectedSourceID })) {
+            selectedSourceID = discoverySources.isEmpty ? "" : "all"
+        }
+        isLoadingSources = false
+        if !selectedSourceID.isEmpty {
+            await search()
+        } else if discoverySources.isEmpty && errorMessage == nil {
+            errorMessage = "No compatible manga sources are currently available."
         }
     }
-
     private func loadRepositoryProviders() async {
         guard let repoURL = URL(string: repositoryURL),
-              repoURL.scheme == "https",
-              !enabledSourcesStorage.isEmpty else {
+              repoURL.scheme == "https" else {
             repositoryProviders = []
             return
         }
@@ -498,6 +543,19 @@ struct MangaNativeDiscoveryView: View {
             repositoryProviders = index.extensions.flatMap(\.sources)
         } catch {
             repositoryProviders = []
+        }
+    }
+
+    /// Keep the selected provider valid when repository settings change. In
+    /// particular, disabling a provider must not leave it silently searchable.
+    private func refreshRepositorySelection() async {
+        await loadRepositoryProviders()
+        if selectedSourceID != "all",
+           !discoverySources.contains(where: { $0.id == selectedSourceID }) {
+            selectedSourceID = discoverySources.isEmpty ? "" : "all"
+        }
+        if selectedSourceID == "all" {
+            await search()
         }
     }
 

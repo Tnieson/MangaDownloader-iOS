@@ -1,0 +1,82 @@
+name: Extension Runtime Host Prototype
+# Re-run the real upstream One Piece Fans JAR verification after the obfuscation-aware test fix.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - extension-runtime-prototype
+    paths:
+      - "Runtime/ExtensionHost/**"
+      - "Runtime/KeiyoushiApiProbe/**"
+      - "scripts/test-extension-host.sh"
+      - "scripts/test-keiyoushi-api.sh"
+      - "scripts/build-keiyoushi-generated-probe.sh"
+      - "scripts/test-onepiecefans-extension.sh"
+      - ".github/workflows/extension-runtime-host.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fixture-host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out prototype branch
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Compile host and run isolated fixtures
+        run: bash scripts/test-extension-host.sh
+
+      - name: Check out pinned Keiyoushi source
+        uses: actions/checkout@v4
+        with:
+          repository: keiyoushi/extensions-source
+          ref: 845bdcac2c4627204cdb13372eeed2b4b30a2386
+          path: .build/keiyoushi-api
+          sparse-checkout: |
+            core
+            stub
+            common
+            compiler
+            lint-rules
+            gradle
+            gradle.properties
+            settings.gradle.kts
+            build.gradle.kts
+            gradlew
+            src/all/onepiecefans
+            .editorconfig
+          persist-credentials: false
+
+      - name: Verify pinned API and host suspend search
+        run: |
+          mvn -version
+          bash scripts/test-keiyoushi-api.sh "$GITHUB_WORKSPACE/.build/keiyoushi-api"
+
+      - name: Install Android 36 compile SDK for core validation
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -1)"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-36"
+          sed -i 's/android-sdk-compile = "37"/android-sdk-compile = "36"/' .build/keiyoushi-api/gradle/kei.versions.toml
+
+      - name: Compile actual Keiyoushi core and KeiSource
+        working-directory: .build/keiyoushi-api
+        run: ./gradlew --no-daemon :core:compileDebugKotlin
+
+      - name: Generate and compile a real Keiyoushi extension entry point
+        run: bash scripts/build-keiyoushi-generated-probe.sh "$GITHUB_WORKSPACE/.build/keiyoushi-api"
+
+      - name: Build and inspect the actual One Piece Fans JAR
+        run: bash scripts/test-onepiecefans-extension.sh "$GITHUB_WORKSPACE/.build/keiyoushi-api"

@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="fixture.echo"
+    android:versionCode="1"
+    android:versionName="1.0.0">
+    <uses-feature android:name="tachiyomi.extension" />
+    <application android:label="Tachiyomi: Fixture Echo Source">
+        <meta-data android:name="tachiyomix.name" android:value="Fixture Echo Source" />
+        <meta-data android:name="tachiyomi.extension.class" android:value="fixture.EchoExtension" />
+        <meta-data android:name="tachiyomi.extension.nsfw" android:value="0" />
+        <meta-data android:name="tachiyomix.contentWarning" android:value="0" />
+        <meta-data android:name="tachiyomix.extensionLib" android:value="1.6" />
+    </application>
+</manifest>

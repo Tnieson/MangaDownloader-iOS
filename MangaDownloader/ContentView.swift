@@ -24,12 +24,14 @@ struct ContentView: View {
     @State private var isDownloading = false
     @State private var downloadProgress = 0.0
     @State private var activity: [String] = []
+    @AppStorage("manga.activity.history") private var activityHistoryStorage = "[]"
     @State private var errorMessage: String?
     @State private var readerRecord: LocalChapterRecord?
     @State private var onlineReader: MangaReaderChapter?
     @State private var webSource: WebSource?
     @State private var isImportingFiles = false
     @State private var isProcessingImport = false
+    @State private var importProgressMessage = ""
 
     private let service = MangaDexService()
 
@@ -61,6 +63,8 @@ struct ContentView: View {
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         .preferredColorScheme(nil)
         .task { await refreshLibrary() }
+        .onAppear { restoreActivityHistory() }
+        .onChange(of: activity) { _, items in persistActivityHistory(items) }
         .fullScreenCover(item: $readerRecord) { record in
             MangaReaderView(record: record)
         }
@@ -70,12 +74,13 @@ struct ContentView: View {
         .fullScreenCover(item: $webSource) { source in
             InAppMangaBrowser(source: source)
         }
-        .fileImporter(
-            isPresented: $isImportingFiles,
-            allowedContentTypes: [.zip, .archive, .pdf, .image, .item],
-            allowsMultipleSelection: true
-        ) { result in
-            handleImportedFiles(result)
+        .sheet(isPresented: $isImportingFiles) {
+            MangaDocumentPicker { result in
+                isImportingFiles = false
+                guard let result else { return }
+                handleImportedFiles(result)
+            }
+            .ignoresSafeArea()
         }
         .alert("Unable to complete action", isPresented: Binding(
             get: { errorMessage != nil },
@@ -516,8 +521,12 @@ struct ContentView: View {
                 if isProcessingImport {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text("Adding files to your library…")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(importProgressMessage.isEmpty ? "Preparing import…" : importProgressMessage)
+                                .font(.subheadline.weight(.medium))
+                            Text("Keep the app open while pages are extracted.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -658,6 +667,19 @@ struct ContentView: View {
         .buttonStyle(.plain)
     }
 
+    private func restoreActivityHistory() {
+        guard let data = activityHistoryStorage.data(using: .utf8),
+              let saved = try? JSONDecoder().decode([String].self, from: data) else { return }
+        activity = Array(saved.prefix(100))
+    }
+
+    private func persistActivityHistory(_ items: [String]) {
+        let recent = Array(items.prefix(100))
+        guard let data = try? JSONEncoder().encode(recent),
+              let encoded = String(data: data, encoding: .utf8) else { return }
+        activityHistoryStorage = encoded
+    }
+
     private func loadManga() async {
         guard !isLoading && !isDownloading else { return }
         let trimmed = mangaURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -728,7 +750,7 @@ struct ContentView: View {
         for chapter in selected {
             do {
                 let record = try await service.download(chapter: chapter, series: manga)
-                library.add(record)
+                try library.add(record)
                 activity.insert("Saved \(manga.title) · \(chapter.displayTitle)", at: 0)
             } catch {
                 activity.insert("Failed \(chapter.displayTitle): \(error.localizedDescription)", at: 0)
@@ -756,7 +778,8 @@ struct ContentView: View {
             Task { @MainActor in
                 var failures: [String] = []
                 var importedCount = 0
-                for url in urls {
+                for (index, url) in urls.enumerated() {
+                    importProgressMessage = "Importing \(url.lastPathComponent) (\(index + 1) of \(urls.count))…"
                     do {
                         // Archive extraction and PDF rendering can be expensive. Run the
                         // file work off the main actor so the picker dismissal never leaves
@@ -764,7 +787,7 @@ struct ContentView: View {
                         let record = try await Task.detached(priority: .userInitiated) {
                             try MangaImportService.importFile(from: url)
                         }.value
-                        library.add(record)
+                        try library.add(record)
                         importedCount += 1
                         activity.insert("Imported \(record.seriesTitle) · \(record.pageFiles.count) pages", at: 0)
                     } catch {
@@ -773,6 +796,7 @@ struct ContentView: View {
                     }
                 }
                 isProcessingImport = false
+                importProgressMessage = ""
                 selectedTab = 1
                 if !failures.isEmpty {
                     errorMessage = (importedCount > 0
@@ -785,6 +809,8 @@ struct ContentView: View {
                 }
             }
         case .failure(let error):
+            isProcessingImport = false
+            importProgressMessage = ""
             errorMessage = "The Files picker could not provide the selected files: \(error.localizedDescription)"
         }
     }
@@ -1114,10 +1140,16 @@ private final class MangaLibraryStore: ObservableObject {
         }
         records = decoded
     }
-    func add(_ record: LocalChapterRecord) {
+    func add(_ record: LocalChapterRecord) throws {
+        let previousRecords = records
         records.removeAll { $0.id == record.id }
         records.insert(record, at: 0)
-        save()
+        do {
+            try save()
+        } catch {
+            records = previousRecords
+            throw error
+        }
     }
     func delete(_ record: LocalChapterRecord) {
         records.removeAll { $0.id == record.id }
@@ -1130,10 +1162,11 @@ private final class MangaLibraryStore: ObservableObject {
                 try? FileManager.default.removeItem(at: chapterFolder)
             }
         }
-        save()
+        try? save()
     }
-    private func save() {
-        if let data = try? JSONEncoder().encode(records) { try? data.write(to: indexURL, options: .atomic) }
+    private func save() throws {
+        let data = try JSONEncoder().encode(records)
+        try data.write(to: indexURL, options: .atomic)
     }
 }
 
@@ -1218,9 +1251,11 @@ private struct BookSpread {
 private struct MangaReaderView: View {
     let record: LocalChapterRecord
     @Environment(\.dismiss) private var dismiss
+    @State private var readerControlsVisible = true
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var currentPage = 0
+    @State private var isWideLayout = false
     @State private var showingReadingSettings = false
     @AppStorage("reader.direction") private var readingDirection = "ltr"
     @AppStorage("reader.layout") private var pageLayout = "auto"
@@ -1258,14 +1293,17 @@ private struct MangaReaderView: View {
                         }
                     }
                     .ignoresSafeArea()
+                    .simultaneousGesture(TapGesture().onEnded { toggleReaderControls() })
                 } else if !spreads.isEmpty {
                     BookPageCurlView(spreads: spreads, wide: wide, readingDirection: readingDirection, currentPage: $currentPage)
                         .id("\(wide)-\(readingDirection)-\(separateFirstPage)-\(pageLayout)")
                         .ignoresSafeArea()
+                        .simultaneousGesture(TapGesture().onEnded { toggleReaderControls() })
                 } else {
                     ContentUnavailableView("No readable pages", systemImage: "book.closed", description: Text("This chapter does not contain any pages."))
                         .foregroundStyle(.white)
                 }
+                if readerControlsVisible {
                 VStack(spacing: 0) {
                     HStack {
                         Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40) }
@@ -1288,21 +1326,60 @@ private struct MangaReaderView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
+                .transition(.opacity)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onAppear {
+                isWideLayout = wide
+                restoreReadingProgress(wide: wide)
+            }
             .onChange(of: wide) { oldValue, newValue in
-                let page = oldValue ? (currentPage == 0 ? 0 : currentPage * 2 - 1) : (currentPage == 0 ? 0 : (currentPage + 1) / 2)
-                currentPage = min(page, max(pageURLs.count - 1, 0))
+                let absolutePage = absolutePageIndex(for: currentPage, wide: oldValue)
+                isWideLayout = newValue
+                currentPage = spreadIndex(for: absolutePage, wide: newValue)
             }
         }
         .background(Color.black)
         .preferredColorScheme(.dark)
         .statusBarHidden(true)
+        .onChange(of: currentPage) { _, page in saveReadingProgress(page) }
         .sheet(isPresented: $showingReadingSettings) {
             ReaderPreferencesView()
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+    }
+
+    private func toggleReaderControls() {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            readerControlsVisible.toggle()
+        }
+    }
+
+    private func restoreReadingProgress(wide: Bool) {
+        let saved = UserDefaults.standard.dictionary(forKey: "manga.reader.progress") as? [String: Int] ?? [:]
+        let absolutePage = min(max(saved[record.id] ?? 0, 0), max(pageURLs.count - 1, 0))
+        currentPage = spreadIndex(for: absolutePage, wide: wide)
+    }
+
+    private func saveReadingProgress(_ spread: Int) {
+        var saved = UserDefaults.standard.dictionary(forKey: "manga.reader.progress") as? [String: Int] ?? [:]
+        saved[record.id] = absolutePageIndex(for: spread, wide: isWideLayout)
+        UserDefaults.standard.set(saved, forKey: "manga.reader.progress")
+    }
+
+    private func absolutePageIndex(for spread: Int, wide: Bool) -> Int {
+        guard wide else { return max(spread, 0) }
+        if separateFirstPage { return spread == 0 ? 0 : 1 + (spread - 1) * 2 }
+        return max(spread, 0) * 2
+    }
+
+    private func spreadIndex(for absolutePage: Int, wide: Bool) -> Int {
+        let page = max(absolutePage, 0)
+        guard wide else { return page }
+        if separateFirstPage { return page == 0 ? 0 : 1 + (page - 1) / 2 }
+        return page / 2
     }
 
     private func readerFooter(seriesTitle: String, spreads: [BookSpread], wide: Bool) -> some View {
@@ -1376,10 +1453,12 @@ private struct MangaReaderView: View {
 private struct OnlineMangaReaderView: View {
     let request: MangaReaderChapter
     @Environment(\.dismiss) private var dismiss
+    @State private var readerControlsVisible = true
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var pageURLs: [URL] = []
     @State private var currentPage = 0
+    @State private var isWideLayout = false
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var showingReadingSettings = false
@@ -1404,10 +1483,12 @@ private struct OnlineMangaReaderView: View {
                         }
                     }
                     .ignoresSafeArea()
+                    .simultaneousGesture(TapGesture().onEnded { toggleReaderControls() })
                 } else if !spreads.isEmpty {
                     BookPageCurlView(spreads: spreads, wide: wide, readingDirection: readingDirection, currentPage: $currentPage)
                         .id("\(wide)-\(readingDirection)-\(separateFirstPage)-\(pageLayout)")
                         .ignoresSafeArea()
+                        .simultaneousGesture(TapGesture().onEnded { toggleReaderControls() })
                 } else if isLoading {
                     VStack(spacing: 14) {
                         ProgressView().tint(.white)
@@ -1417,6 +1498,7 @@ private struct OnlineMangaReaderView: View {
                     ContentUnavailableView("Unable to load chapter", systemImage: "wifi.exclamationmark", description: Text(errorMessage ?? "Please try again."))
                         .foregroundStyle(.white)
                 }
+                if readerControlsVisible {
                 VStack(spacing: 0) {
                     HStack {
                         Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40) }
@@ -1439,22 +1521,33 @@ private struct OnlineMangaReaderView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
+                .transition(.opacity)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onAppear { isWideLayout = wide }
             .onChange(of: wide) { oldValue, newValue in
-                let page = oldValue ? (currentPage == 0 ? 0 : currentPage * 2 - 1) : (currentPage == 0 ? 0 : (currentPage + 1) / 2)
-                currentPage = min(page, max(pageURLs.count - 1, 0))
+                let absolutePage = absolutePageIndex(for: currentPage, wide: oldValue)
+                isWideLayout = newValue
+                currentPage = spreadIndex(for: absolutePage, wide: newValue)
             }
+            .task { await loadPages(wide: wide) }
         }
         .background(Color.black)
         .preferredColorScheme(.dark)
         .statusBarHidden(true)
+        .onChange(of: currentPage) { _, page in saveReadingProgress(page) }
         .sheet(isPresented: $showingReadingSettings) {
             ReaderPreferencesView()
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
-        .task { await loadPages() }
+    }
+
+    private func toggleReaderControls() {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            readerControlsVisible.toggle()
+        }
     }
 
     private func readerFooter(spreads: [BookSpread], wide: Bool) -> some View {
@@ -1501,10 +1594,32 @@ private struct OnlineMangaReaderView: View {
         .padding(.horizontal, 14).padding(.vertical, 10)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
     }
-    private func loadPages() async {
+    private func loadPages(wide: Bool) async {
         pageURLs = request.pageURLs
+        let saved = UserDefaults.standard.dictionary(forKey: "manga.reader.progress") as? [String: Int] ?? [:]
+        let absolutePage = min(max(saved[request.id] ?? 0, 0), max(pageURLs.count - 1, 0))
+        currentPage = spreadIndex(for: absolutePage, wide: wide)
         if pageURLs.isEmpty { errorMessage = "This chapter has no readable pages." }
         isLoading = false
+    }
+
+    private func saveReadingProgress(_ spread: Int) {
+        var saved = UserDefaults.standard.dictionary(forKey: "manga.reader.progress") as? [String: Int] ?? [:]
+        saved[request.id] = absolutePageIndex(for: spread, wide: isWideLayout)
+        UserDefaults.standard.set(saved, forKey: "manga.reader.progress")
+    }
+
+    private func absolutePageIndex(for spread: Int, wide: Bool) -> Int {
+        guard wide else { return max(spread, 0) }
+        if separateFirstPage { return spread == 0 ? 0 : 1 + (spread - 1) * 2 }
+        return max(spread, 0) * 2
+    }
+
+    private func spreadIndex(for absolutePage: Int, wide: Bool) -> Int {
+        let page = max(absolutePage, 0)
+        guard wide else { return page }
+        if separateFirstPage { return page == 0 ? 0 : 1 + (page - 1) / 2 }
+        return page / 2
     }
 
     private func makeSpreads(pages: [URL], wide: Bool) -> [BookSpread] {
@@ -1564,20 +1679,9 @@ private struct BookSpreadView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.black)
         } else if let url {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let image):
-                    image.resizable().scaledToFit()
-                case .failure:
-                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.white.opacity(0.7))
-                case .empty:
-                    ProgressView().tint(.white)
-                @unknown default:
-                    ProgressView().tint(.white)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black)
+            MangaRemoteImage(url: url, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.black)
         } else {
             Color.black
         }
@@ -1591,7 +1695,12 @@ private final class SpreadHostingController: UIHostingController<BookSpreadView>
         super.init(rootView: rootView)
         view.backgroundColor = .black
     }
-    @objc required dynamic init?(coder aDecoder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    @objc required dynamic init?(coder aDecoder: NSCoder) {
+        spreadIndex = 0
+        super.init(coder: aDecoder)
+        rootView = BookSpreadView(spread: BookSpread(leftPage: nil, rightPage: nil), wide: false)
+        view.backgroundColor = .black
+    }
 }
 
 private struct BookPageCurlView: UIViewControllerRepresentable {
@@ -1669,6 +1778,42 @@ private struct BookPageCurlView: UIViewControllerRepresentable {
             guard completed, let page = pageViewController.viewControllers?.first as? SpreadHostingController else { return }
             displayedIndex = page.spreadIndex
             parent.currentPage = page.spreadIndex
+        }
+    }
+}
+
+private struct MangaDocumentPicker: UIViewControllerRepresentable {
+    let onCompletion: (Result<[URL], Error>?) -> Void
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(
+            forOpeningContentTypes: [.zip, .archive, .pdf, .image],
+            asCopy: true
+        )
+        picker.allowsMultipleSelection = true
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: UIDocumentPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onCompletion: onCompletion)
+    }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let onCompletion: (Result<[URL], Error>?) -> Void
+
+        init(onCompletion: @escaping (Result<[URL], Error>?) -> Void) {
+            self.onCompletion = onCompletion
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            onCompletion(.success(urls))
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onCompletion(nil)
         }
     }
 }
